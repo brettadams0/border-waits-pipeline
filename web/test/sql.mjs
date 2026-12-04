@@ -76,6 +76,19 @@ for (const w of [1440, 390]) {
   out(`w${w} sql: zero rows is a result, with its columns`, r.rows === 0 && /^0 rows/.test(r.caption) && !r.err, r);
   r = await p.run("select null as n, 9007199254740993::hugeint as big, repeat('x', 1000) as long, timestamptz '2026-11-14 17:00:00+00' as t, date '2026-11-14' as d, 0.1::double + 0.2::double as f, 12.5::double as g");
   out(`w${w} sql: nulls, big integers, long strings, times and doubles print as themselves`, r.first && r.first[0] === 'null' && r.first[1] === '9007199254740993' && r.first[2].length === 301 && r.first[3] === '2026-11-14 17:00:00Z' && r.first[4] === '2026-11-14' && r.first[5] === '0.3' && r.first[6] === '12.5', r.first && r.first.map((x) => x.slice(0, 40)));
+  const lines = await p.evaluate(() => [...document.querySelectorAll('#sql-result td')].map((td) => {
+    const range = document.createRange(); range.selectNodeContents(td);
+    return { text: td.textContent, lines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size, width: td.getBoundingClientRect().width };
+  }));
+  const rem = await p.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+  out(`w${w} sql: a word is never split across lines; times stay on one line; a 300-character value wraps inside its cell`,
+    lines.filter((c) => c.text.length < 40).every((c) => c.lines === 1) && lines[2].lines > 1 && (w > 600 || lines[2].width <= 28 * rem + 17), lines.map((c) => [c.text.slice(0, 20), c.lines, Math.round(c.width)]));
+  await p.selectOption('#sql-preset', '1'); await p.waitForTimeout(100); await p.idle();
+  const words = await p.evaluate(() => [...document.querySelectorAll('#sql-result td:not(.num):not(.none)')].filter((td) => !/\s/.test(td.textContent.trim())).map((td) => {
+    const range = document.createRange(); range.selectNodeContents(td);
+    return [td.textContent, new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size];
+  }));
+  out(`w${w} sql: names like to_canada stay whole in "The latest reading for each lane" (was to_canad|a at 390)`, words.length > 0 && words.every(([, n]) => n === 1), words.filter(([, n]) => n > 1));
   r = await p.run('   ');
   out(`w${w} sql: an empty query is refused politely`, /Nothing to run/.test(r.status), r);
   await p.run('select 42 as answer');
@@ -100,10 +113,11 @@ for (const w of [1440, 390]) {
   r = await p.run('select count(*) from agg_wait_by_hour');
   const broken = r.err;
   await p.click('#sql-reset'); await p.idle();
-  const resetStatus = await p.status();
+  const resetStatus = await p.status(), kept = await p.inputValue('#sql-editor');
   r = await p.run('select count(*) as n from agg_wait_by_hour');
   const again = await runModels(p);
   out(`w${w} sql: Reset session restores the tables, and the models run after it`, broken && /^Session reset/.test(resetStatus) && !r.err && r.rows === 1 && okModels(again), { broken, resetStatus, r, again });
+  out(`w${w} sql: Reset session keeps the SQL in the editor`, kept === 'select count(*) from agg_wait_by_hour', kept);
 
   // the visitor's own query survives a preset or model choice
   await p.fill('#sql-editor', 'select 7 as mine');

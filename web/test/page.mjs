@@ -17,8 +17,8 @@ const srv = serve(dataDir);
 const b = await launch();
 
 // Opens the page with the test's clock and any intercepted requests; collects errors and requests.
-async function open(width, { routes = {}, now = T0, height = 844 } = {}) {
-  const ctx = await b.newContext({ viewport: { width, height } });
+async function open(width, { routes = {}, now = T0, height = 844, reducedMotion } = {}) {
+  const ctx = await b.newContext({ viewport: { width, height }, reducedMotion });
   const p = await ctx.newPage();
   p.errors = []; p.reqs = [];
   p.on('console', (m) => m.type() === 'error' && !/404|Failed to load resource|net::ERR/.test(m.text()) && p.errors.push(m.text()));
@@ -188,6 +188,25 @@ for (const w of [320, 390, 768, 1440]) {
   out('startup: a request that never answers is given 8 s, said to be loading meanwhile, then the snapshot is shown', waiting[0] === 'Loading the latest readings…' && waiting[1] === 'true' && /no answer in 8 s/.test(st.note) && /^snapshot/.test(st.badge), { waiting, st });
   await p.context().close();
 
+  // a slow live feed: said to be slow at 3 s, with the snapshot one click away; a late answer is then ignored
+  let answer;
+  p = await open(390, { routes: { [LIVE + 'manifest.json']: (r) => { answer = () => r.fulfill(json(manifest0)); } } });
+  await p.waitForTimeout(100);
+  const early = await p.evaluate(() => [document.getElementById('data-note').textContent, !document.getElementById('use-saved').hidden, getComputedStyle(document.getElementById('map'), '::before').opacity]);
+  await p.waitForTimeout(900);
+  const skeleton = await p.evaluate(() => { const m = getComputedStyle(document.getElementById('map'), '::before'); return [m.content, +m.opacity]; });
+  await p.clock.fastForward(3100);
+  st = await p.state();
+  out('startup: a slow live feed shows the river after 300 ms, says so at 3 s and offers the snapshot early',
+    early[0] === '' && !early[1] && early[2] === '0' && skeleton[0] === '""' && skeleton[1] > 0.9 && st.note === 'Still waiting for the live feed…' && st.saved && !st.retry, { early, skeleton, st });
+  await p.click('#use-saved'); await p.settle();
+  answer(); await p.clock.fastForward(6000); await p.waitForTimeout(300);
+  st = await p.state();
+  const gone = await p.evaluate(() => getComputedStyle(document.getElementById('map'), '::before').content);
+  out('startup: ...choosing it shows the snapshot, and the live answer that arrives later does not replace it',
+    st.note === 'Showing the saved snapshot.' && /^snapshot/.test(st.badge) && st.retry && gone === 'none' && p.errors.length === 0, { st, gone, errors: p.errors });
+  await p.context().close();
+
   p = await open(390, { routes: live(() => {}, null) });
   await p.settle();
   const pipe = await p.evaluate(() => document.getElementById('pipeline').textContent);
@@ -251,6 +270,70 @@ for (const w of [320, 390, 768, 1440]) {
   const g = await p.evaluate(() => ({ pressed: [...document.querySelectorAll('#heat button')].map((x) => x.getAttribute('aria-pressed')).indexOf('true'),
     picks: ['crossing', 'direction', 'lane'].map((k) => document.getElementById('pick-' + k).value).join('|'), k: document.querySelectorAll('#heat button')[5].dataset.k }));
   out('heat grid: choosing a row charts that series', g.pressed === 5 && g.picks === g.k, g);
+  await p.context().close();
+}
+{
+  // on a phone the chart is a screen below the grid; with reduced motion the jump is instant
+  const p = await open(390, { reducedMotion: 'reduce' });
+  await p.settle();
+  const where = () => p.evaluate(() => { const r = document.getElementById('chart').getBoundingClientRect();
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), y: scrollY, focus: document.activeElement.dataset.k || document.activeElement.tagName }; });
+  const before = await where();
+  await p.focus('#heat button >> nth=1');
+  await p.keyboard.press('Enter');
+  const after = await where(), k = await p.evaluate(() => document.querySelectorAll('#heat button')[1].dataset.k);
+  await p.evaluate(() => scrollBy(0, -100));
+  await p.click('#heat button >> nth=10');
+  const again = await where();
+  out('heat grid at 390: choosing a row scrolls the chart into view, focus stays on the row',
+    before.top > 844 && after.top >= 0 && after.bottom <= 844 && after.focus === k && again.bottom <= 844 && again.top >= 0, { before, after, again, k });
+  await p.context().close();
+}
+
+// ---------- the chart's readout: one hour's values in words, by pointer, tap or keys ----------
+{
+  const key = { crossing_id: summary0.crossings[0].crossing_id, direction: 'to_us', lane: 'travellers' };
+  const row = (h, days, median) => ({ ...key, local_hour: h, n: days * 2, days, valid_days: days, median_delay_min: median, p90_delay_min: median + 12 });
+  const p = await open(390, { routes: live((m, s) => { s.by_hour = [row(6, 15, 8), row(7, 15, 31), row(8, 4, 12), row(9, 1, 50)]; s.chart = { ...s.chart, min_days_point: 3, min_days_solid: 7, min_days_band: 14 }; }) });
+  await p.settle();
+  for (const [k, v] of Object.entries({ crossing: key.crossing_id, direction: key.direction, lane: key.lane })) await p.selectOption('#pick-' + k, v);
+  const read = () => p.evaluate(() => [document.getElementById('chart-read').textContent, document.querySelector('#chart circle.on')?.dataset.h]);
+  const first = await read();
+  await p.locator('#chart svg').scrollIntoViewIfNeeded();
+  const svg = await p.locator('#chart svg').boundingBox(), x = (h) => svg.x + 30 + h / 23 * (svg.width - 42);
+  await p.mouse.click(x(8) + 3, svg.y + 100);
+  const tapped = await read();
+  await p.mouse.click(x(9), svg.y + 100);   // too few days: the nearest drawn hour is read instead
+  const gap = await read();
+  await p.focus('#chart svg'); await p.keyboard.press('Home');
+  const home = await read();
+  await p.keyboard.press('ArrowRight');
+  const right = await read();
+  await p.evaluate(() => window.dispatchEvent(new Event('resize')));
+  await p.setViewportSize({ width: 380, height: 844 }); await p.waitForTimeout(200);
+  const kept = await read();
+  out('chart readout: opens on the longest median, and pointer, tap and arrow keys read any drawn hour, as the table has it',
+    first[0] === '7:00 · median 31 min · p90 43 min · 15 days (the longest median). Hover or tap the chart for other hours.' && first[1] === '7'
+    && tapped[0] === '8:00 · median 12 min · 4 days.' && tapped[1] === '8' && gap[1] === '8' && home[0] === '6:00 · median 8 min · p90 20 min · 15 days.' && right[1] === '7' && kept[1] === '7' && p.errors.length === 0,
+    { first, tapped, gap, home, right, kept, errors: p.errors });
+  await p.context().close();
+}
+
+// ---------- the two disclosures show a marker that turns when open (display: flex drops the native one) ----------
+for (const reducedMotion of ['no-preference', 'reduce']) {
+  const p = await open(1440, { height: 900, reducedMotion });
+  await p.settle();
+  const marks = () => p.evaluate(() => [...document.querySelectorAll('summary')].map((s) => {
+    const m = getComputedStyle(s, '::before');
+    return { w: parseFloat(m.width), clip: m.clipPath !== 'none', t: m.transform, dur: m.transitionDuration };
+  }));
+  const closed = await marks();
+  await p.click('#hours summary');
+  await p.waitForTimeout(400);
+  const opened = await marks();
+  out(`disclosures (${reducedMotion}): each summary has a triangle, turned down when open${reducedMotion === 'reduce' ? ', with no transition' : ''}`,
+    closed.length === 2 && closed.every((m) => m.w > 0 && m.clip && m.t === 'none') && opened[0].t !== 'none' && opened[1].t === 'none'
+    && closed.every((m) => (reducedMotion === 'reduce') === (m.dur === '0s')), { closed, opened });
   await p.context().close();
 }
 

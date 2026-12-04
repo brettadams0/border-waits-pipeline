@@ -4,6 +4,7 @@
 const LIVE = '/border-waits-pipeline/data/v1/';
 const SAVED = new URL('fallback/', import.meta.url).href;
 const DEADLINE = 8000;  // ms a request may take before the page stops waiting for it
+const SLOW = 3000;      // ms after which a wait for the live feed is said to be slow
 const STALE = 180;      // minutes after which a reading or a run is marked stale (estimated)
 const TZ = 'America/Toronto';
 const DIRS = [['to_canada', 'To Canada', 'CBSA'], ['to_us', 'To the US', 'U.S. CBP']];
@@ -148,13 +149,13 @@ function renderChart() {
     ? `<path class="band" d="M${r.map((h) => pt(h, 'p90_delay_min')).join('L')}L${r.reverse().map((h) => pt(h, 'median_delay_min')).join('L')}Z"/>`
     : `<path class="band one" d="M${pt(r[0], 'p90_delay_min')}L${pt(r[0], 'median_delay_min')}"/>`).join('');
   const line = runs(solid).filter((r) => r.length > 1).map((r) => `<polyline class="median" points="${r.map((h) => pt(h, 'median_delay_min')).join(' ')}"/>`).join('');
-  const dot = (cls) => (h) => `<circle class="${cls}" cx="${x(h)}" cy="${y(by.get(h).median_delay_min)}" r="4"><title>${h}:00: median ${by.get(h).median_delay_min} min over ${days(h)} days</title></circle>`;
+  const dot = (cls) => (h) => `<circle class="${cls}" data-h="${h}" cx="${x(h)}" cy="${y(by.get(h).median_delay_min)}" r="4"><title>${h}:00: median ${by.get(h).median_delay_min} min over ${days(h)} days</title></circle>`;
   const ticks = [0, 6, 12, 18, 23].map((h) => `<text x="${x(h)}" y="${H - 8}" text-anchor="${h === 23 ? 'end' : 'middle'}">${h}:00</text>`).join('') +
     [0, max / 2, max].map((v) => `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`).join('');
   const any = solid.length + few.length;
-  $('chart').innerHTML = `<svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Median wait in minutes by local hour over the last ${g.window_days} days: ` +
-    `${solid.length} hours with ${g.min_days_solid} or more days of estimates, ${few.length} with ${g.min_days_point} to ${g.min_days_solid - 1}, ${none.length} with too few to show. The data table below has every hour.">
-    <line class="axis" x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}"/>${ticks}${band}${line}
+  $('chart').innerHTML = `<svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img"${any ? ' tabindex="0"' : ''} aria-label="Median wait in minutes by local hour over the last ${g.window_days} days: ` +
+    `${solid.length} hours with ${g.min_days_solid} or more days of estimates, ${few.length} with ${g.min_days_point} to ${g.min_days_solid - 1}, ${none.length} with too few to show.${any ? ' Arrow keys read each hour.' : ''} The data table below has every hour.">
+    <line class="axis" x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}"/>${ticks}${band}${line}${any ? `<line class="guide" y1="${T}" y2="${H - B}"/>` : ''}
     ${none.map((h) => `<path class="gap" d="M${x(h) - 3},${H - B - 5}h6"/>`).join('')}${few.map(dot('dot few')).join('')}${solid.map(dot('dot')).join('')}
     ${any ? '' : `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">not enough days of estimates yet</text>`}</svg>`;
   $('chart-key').textContent = `● ${g.min_days_solid} or more days with an estimate in that hour (${solid.length} of 24 hours) · ○ ${g.min_days_point} to ${g.min_days_solid - 1} days (${few.length}) · – fewer, not drawn (${none.length})`;
@@ -168,7 +169,40 @@ function renderChart() {
       : `<td class="num">${r.median_delay_min}</td><td class="num">${d >= g.min_days_band ? Math.round(r.p90_delay_min) : '—'}</td>`}<td class="num">${r ? r.n : 0}</td><td class="num">${d}</td></tr>`;
   }).join('');
   for (const b of $('heat').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.k === `${cx}|${dir}|${lane}`);
+  // The readout: one hour's values in words, the longest median until another hour is pointed at.
+  const key = `${cx}|${dir}|${lane}`, drawn = at(g.min_days_point), peak = drawn.reduce((a, h) => (a == null || by.get(h).median_delay_min > by.get(a).median_delay_min ? h : a), null);
+  shown = { key, drawn, x, peak, h: shown.key === key && drawn.includes(shown.h) ? shown.h : peak,
+    say: (h) => { const r = by.get(h), d = days(h);
+      return `${h}:00 · median ${r.median_delay_min} min${d >= g.min_days_band ? ` · p90 ${Math.round(r.p90_delay_min)} min` : ''} · ${d} days`; } };
+  readHour(shown.h);
 }
+
+let shown = {};  // the series on the chart and the hour its readout is on
+function readHour(h) {
+  const { drawn, x, peak, say } = shown;
+  const text = !drawn.length ? '' : h === peak ? `${say(h)} (the longest median). Hover or tap the chart for other hours.` : `${say(h)}.`;
+  if ($('chart-read').textContent !== text) $('chart-read').textContent = text;  // a redraw on resize is not re-announced
+  if (!drawn.length) return;
+  shown.h = h;
+  for (const c of $('chart').querySelectorAll('circle')) c.classList.toggle('on', +c.dataset.h === h);
+  const guide = $('chart').querySelector('.guide');
+  guide.setAttribute('x1', x(h)); guide.setAttribute('x2', x(h));
+}
+// pointer: the drawn hour nearest to it; keys: the next drawn hour either way
+const nearest = (px) => shown.drawn.reduce((a, h) => (Math.abs(shown.x(h) - px) < Math.abs(shown.x(a) - px) ? h : a));
+for (const type of ['pointermove', 'pointerdown']) $('chart').addEventListener(type, (e) => {
+  const svg = e.target.closest('svg');
+  if (!svg || !shown.drawn?.length) return;
+  const h = nearest(e.clientX - svg.getBoundingClientRect().left);
+  if (h !== shown.h) readHour(h);
+});
+$('chart').addEventListener('keydown', (e) => {
+  const d = shown.drawn, i = d?.indexOf(shown.h);
+  const keys = { ArrowLeft: d?.[i - 1], ArrowRight: d?.[i + 1], Home: d?.[0], End: d?.at(-1) };
+  if (!e.target.closest('svg') || !(e.key in keys)) return;
+  e.preventDefault();
+  if (keys[e.key] != null) readHour(keys[e.key]);
+});
 
 function renderHead() {
   // "live" needs both a recent export and a recent poll behind it: the older of the two is the one shown
@@ -255,16 +289,28 @@ function state(note, retry, saved) {
   for (const id of ['now', 'hours']) $(id).setAttribute('aria-busy', 'false');
 }
 
+let loading = 0;  // bumped by each start(): a load that a later one replaced draws nothing
 async function start(want) {
+  const mine = ++loading;
   for (const id of ['now', 'hours']) $(id).setAttribute('aria-busy', 'true');
   $('retry').hidden = $('use-saved').hidden = true;
   if (D) $('data-note').textContent = 'Loading…';
   let next = null, why = '';
+  // a slow live feed is said to be slow well before DEADLINE, with the snapshot one click away
+  const slow = want !== 'saved' && setTimeout(() => {
+    if (mine !== loading) return;
+    $('data-note').textContent = 'Still waiting for the live feed…';
+    $('use-saved').hidden = !!D && !D.live;  // not offered while the snapshot is what is on screen
+  }, SLOW);
   if (want !== 'saved') try { next = await load(LIVE, true); } catch (e) { why = e.message; }
+  clearTimeout(slow);
+  if (mine !== loading) return;
   if (!next) try { next = { ...await load(SAVED, false), why }; } catch (e) {
+    if (mine !== loading) return;
     if (!D) { $('live-badge').textContent = 'No data loaded.'; $('now-note').textContent = 'The readings could not be loaded.'; }
     return state(`Couldn't load the readings (live data: ${why || 'not tried'}; saved snapshot: ${e.message}).${D ? ' Still showing what was loaded before.' : ''}`, true);
   }
+  if (mine !== loading) return;
   const before = D;
   D = next;
   const { summary: s, manifest: m, live } = D;
@@ -291,7 +337,14 @@ $('heat').addEventListener('click', (e) => {
   if (!b) return;
   [$('pick-crossing').value, $('pick-direction').value, $('pick-lane').value] = b.dataset.k.split('|');
   renderChart();
+  reveal($('chart'), $('chart-read'));
 });
+// On a phone the chart sits a screen below the grid: bring it and its readout into view, without moving focus.
+function reveal(first, last) {
+  const top = first.getBoundingClientRect().top, bottom = last.getBoundingClientRect().bottom;
+  const dy = bottom > innerHeight ? Math.min(bottom - innerHeight + 8, top - 8) : top < 0 ? top - 8 : 0;
+  if (dy) scrollBy({ top: dy, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+}
 new ResizeObserver(() => D && renderChart()).observe($('chart'));
 // Ages are recomputed from what is already loaded; nothing is downloaded again.
 setInterval(() => { if (D) { renderHead(); renderNow(); renderPipeline(true); } }, 30000);

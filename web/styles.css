@@ -286,6 +286,17 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .x > i { position: relative; background: rgba(79, 214, 196, 0.1); border-block: 1px solid rgba(79, 214, 196, 0.3); }   /* the river, crossed by */
 .x > i::before { content: ""; position: absolute; inset: -5px auto -5px calc(50% - 3px); width: 6px; border-radius: 3px; background: var(--muted); }   /* a crossing */
 .x strong { padding: 0 4px 6px; font: 600 var(--fs-xs)/1.3 var(--mono); }
+/* While the first load is out: the river and three crossing ticks where the schematic will draw them.
+   Shown only after 300 ms, so a fast load never flashes it. */
+#now[aria-busy="true"] .map:empty { position: relative; --river: 99px; }
+#now[aria-busy="true"] .map:empty::before, #now[aria-busy="true"] .map:empty::after {
+  content: ""; position: absolute; inset: var(--river) 0 auto; height: 26px; animation: map-wait var(--dur) 300ms both; }
+#now[aria-busy="true"] .map:empty::before { background: rgba(79, 214, 196, 0.06); border-block: 1px solid rgba(79, 214, 196, 0.2); }
+#now[aria-busy="true"] .map:empty::after { top: calc(var(--river) - 5px); height: 36px;
+  background: linear-gradient(var(--border-strong) 0 0) no-repeat calc(16.667% - 2px) 0 / 6px 100%,
+    linear-gradient(var(--border-strong) 0 0) no-repeat 50% 0 / 6px 100%, linear-gradient(var(--border-strong) 0 0) no-repeat calc(83.333% + 2px) 0 / 6px 100%; }
+@keyframes map-wait { from { opacity: 0; } }
+@media (max-width: 640px) { #now[aria-busy="true"] .map:empty { --river: 136px; } }
 
 #now-table th[scope="rowgroup"] { padding-top: 14px; border-bottom-color: var(--border-strong); font: 600 var(--fs-sm)/1.3 var(--mono); }
 #now-table th[scope="row"] { font-weight: 400; color: var(--soft); }
@@ -338,10 +349,20 @@ svg.chart { display: block; max-width: 100%; }
 .chart .dot.few { fill: var(--surface); stroke: var(--teal); stroke-width: 1.5; }
 .chart .gap { stroke: var(--faint); stroke-width: 2; stroke-linecap: round; }
 .chart .axis { stroke: var(--border-strong); }
+.chart .guide { stroke: var(--border-strong); stroke-dasharray: 2 3; }
+.chart .dot.on { r: 6px; stroke: var(--text); }
+svg.chart:focus:not(:focus-visible) { outline: none; }   /* a tap or click focuses it; only keys show the ring */
+#chart-read { color: var(--soft); font-variant-numeric: tabular-nums; }
 .chart text { fill: var(--muted); font: 11px var(--mono); }
 details { margin-top: 10px; }
-summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--soft); }
+summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--soft); list-style: none; }
+summary::-webkit-details-marker { display: none; }
+/* display: flex drops the native marker; this triangle stands in for it and turns down when open */
+summary::before { content: ""; flex: none; width: 7px; height: 9px; background: var(--muted); clip-path: polygon(0 0, 100% 50%, 0 100%);
+  transition: transform var(--dur) var(--ease-out); }
+details[open] > summary::before { transform: rotate(90deg); }
 summary:hover { color: var(--text); }
+summary:hover::before { background: currentColor; }
 
 .badge { display: inline-block; padding: 0 6px; border-radius: 4px; font: 500 var(--fs-xs)/1.6 var(--mono); border: 1px solid currentColor; }
 .badge.stale, .badge.error, .badge.failing { color: var(--red); }
@@ -374,9 +395,11 @@ textarea { display: block; width: 100%; min-height: 11em; margin-top: 4px; paddi
 #sql-result .scroll { max-height: 30rem; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 #sql-result caption { padding: 8px; }
 #sql-result thead th { position: sticky; top: 0; background: var(--surface-2); }
-#sql-result td, #sql-result th { max-width: 28rem; overflow-wrap: anywhere; }
-#sql-result td, #sql-result th { white-space: nowrap; }
-#sql-result td:not(.num):not(.none) { white-space: normal; min-width: 8ch; }
+/* Numbers, times and names stay on one line (the box scrolls); text wraps at its spaces. break-word, unlike
+   anywhere, leaves a column as wide as its longest word, so to_canada is never split; only a word longer
+   than 28rem is. */
+#sql-result td, #sql-result th { max-width: 28rem; white-space: nowrap; }
+#sql-result td:not(.num):not(.none):not(.time) { white-space: normal; overflow-wrap: break-word; }
 #sql-result[aria-busy="true"] { opacity: 0.55; }
 .live-badge { margin: 12px 0 0; color: var(--soft); font: var(--fs-sm)/1.5 var(--mono); }
 /* Reserved space, so nothing moves when the data arrives (CLS): each box's measured height with data
@@ -385,6 +408,7 @@ textarea { display: block; width: 100%; min-height: 11em; margin-top: 4px; paddi
 #now-note { min-height: 1.6em; }
 .map { min-height: 245px; }
 .heat { min-height: 477px; }
+#chart-read { min-height: 1.6em; }
 #chart-key { min-height: 1.6em; }
 #chart-days { min-height: 3.1em; }
 #pipeline { min-height: 157px; }
@@ -401,6 +425,7 @@ textarea { display: block; width: 100%; min-height: 11em; margin-top: 4px; paddi
   #now-note { min-height: 4.7em; }
   .map { min-height: 350px; }
   .heat { min-height: 697px; }
+  #chart-read { min-height: 3.1em; }
   #chart-key { min-height: 4.7em; }
   #chart-days { min-height: 9.3em; }
   #pipeline { min-height: 224px; }
