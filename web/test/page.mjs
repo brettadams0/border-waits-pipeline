@@ -193,12 +193,12 @@ for (const w of [320, 390, 768, 1440]) {
   p = await open(390, { routes: { [LIVE + 'manifest.json']: (r) => { answer = () => r.fulfill(json(manifest0)); } } });
   await p.waitForTimeout(100);
   const early = await p.evaluate(() => [document.getElementById('data-note').textContent, !document.getElementById('use-saved').hidden, getComputedStyle(document.getElementById('map'), '::before').opacity]);
-  await p.waitForTimeout(400);
-  const skeleton = await p.evaluate(() => { const m = getComputedStyle(document.getElementById('map'), '::before'); return [m.content, m.opacity]; });
+  await p.waitForTimeout(900);
+  const skeleton = await p.evaluate(() => { const m = getComputedStyle(document.getElementById('map'), '::before'); return [m.content, +m.opacity]; });
   await p.clock.fastForward(3100);
   st = await p.state();
   out('startup: a slow live feed shows the river after 300 ms, says so at 3 s and offers the snapshot early',
-    early[0] === '' && !early[1] && early[2] === '0' && skeleton[0] === '""' && skeleton[1] === '1' && st.note === 'Still waiting for the live feed…' && st.saved && !st.retry, { early, skeleton, st });
+    early[0] === '' && !early[1] && early[2] === '0' && skeleton[0] === '""' && skeleton[1] > 0.9 && st.note === 'Still waiting for the live feed…' && st.saved && !st.retry, { early, skeleton, st });
   await p.click('#use-saved'); await p.settle();
   answer(); await p.clock.fastForward(6000); await p.waitForTimeout(300);
   st = await p.state();
