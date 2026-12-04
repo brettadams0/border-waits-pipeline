@@ -286,6 +286,17 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .x > i { position: relative; background: rgba(79, 214, 196, 0.1); border-block: 1px solid rgba(79, 214, 196, 0.3); }   /* the river, crossed by */
 .x > i::before { content: ""; position: absolute; inset: -5px auto -5px calc(50% - 3px); width: 6px; border-radius: 3px; background: var(--muted); }   /* a crossing */
 .x strong { padding: 0 4px 6px; font: 600 var(--fs-xs)/1.3 var(--mono); }
+/* While the first load is out: the river and three crossing ticks where the schematic will draw them.
+   Shown only after 300 ms, so a fast load never flashes it. */
+#now[aria-busy="true"] .map:empty { position: relative; --river: 99px; }
+#now[aria-busy="true"] .map:empty::before, #now[aria-busy="true"] .map:empty::after {
+  content: ""; position: absolute; inset: var(--river) 0 auto; height: 26px; animation: map-wait var(--dur) 300ms both; }
+#now[aria-busy="true"] .map:empty::before { background: rgba(79, 214, 196, 0.06); border-block: 1px solid rgba(79, 214, 196, 0.2); }
+#now[aria-busy="true"] .map:empty::after { top: calc(var(--river) - 5px); height: 36px;
+  background: linear-gradient(var(--border-strong) 0 0) no-repeat calc(16.667% - 2px) 0 / 6px 100%,
+    linear-gradient(var(--border-strong) 0 0) no-repeat 50% 0 / 6px 100%, linear-gradient(var(--border-strong) 0 0) no-repeat calc(83.333% + 2px) 0 / 6px 100%; }
+@keyframes map-wait { from { opacity: 0; } }
+@media (max-width: 640px) { #now[aria-busy="true"] .map:empty { --river: 136px; } }
 
 #now-table th[scope="rowgroup"] { padding-top: 14px; border-bottom-color: var(--border-strong); font: 600 var(--fs-sm)/1.3 var(--mono); }
 #now-table th[scope="row"] { font-weight: 400; color: var(--soft); }

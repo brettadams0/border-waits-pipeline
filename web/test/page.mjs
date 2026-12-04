@@ -188,6 +188,25 @@ for (const w of [320, 390, 768, 1440]) {
   out('startup: a request that never answers is given 8 s, said to be loading meanwhile, then the snapshot is shown', waiting[0] === 'Loading the latest readings…' && waiting[1] === 'true' && /no answer in 8 s/.test(st.note) && /^snapshot/.test(st.badge), { waiting, st });
   await p.context().close();
 
+  // a slow live feed: said to be slow at 3 s, with the snapshot one click away; a late answer is then ignored
+  let answer;
+  p = await open(390, { routes: { [LIVE + 'manifest.json']: (r) => { answer = () => r.fulfill(json(manifest0)); } } });
+  await p.waitForTimeout(100);
+  const early = await p.evaluate(() => [document.getElementById('data-note').textContent, !document.getElementById('use-saved').hidden, getComputedStyle(document.getElementById('map'), '::before').opacity]);
+  await p.waitForTimeout(400);
+  const skeleton = await p.evaluate(() => { const m = getComputedStyle(document.getElementById('map'), '::before'); return [m.content, m.opacity]; });
+  await p.clock.fastForward(3100);
+  st = await p.state();
+  out('startup: a slow live feed shows the river after 300 ms, says so at 3 s and offers the snapshot early',
+    early[0] === '' && !early[1] && early[2] === '0' && skeleton[0] === '""' && skeleton[1] === '1' && st.note === 'Still waiting for the live feed…' && st.saved && !st.retry, { early, skeleton, st });
+  await p.click('#use-saved'); await p.settle();
+  answer(); await p.clock.fastForward(6000); await p.waitForTimeout(300);
+  st = await p.state();
+  const gone = await p.evaluate(() => getComputedStyle(document.getElementById('map'), '::before').content);
+  out('startup: ...choosing it shows the snapshot, and the live answer that arrives later does not replace it',
+    st.note === 'Showing the saved snapshot.' && /^snapshot/.test(st.badge) && st.retry && gone === 'none' && p.errors.length === 0, { st, gone, errors: p.errors });
+  await p.context().close();
+
   p = await open(390, { routes: live(() => {}, null) });
   await p.settle();
   const pipe = await p.evaluate(() => document.getElementById('pipeline').textContent);

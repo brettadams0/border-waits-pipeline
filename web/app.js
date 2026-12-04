@@ -4,6 +4,7 @@
 const LIVE = '/border-waits-pipeline/data/v1/';
 const SAVED = new URL('fallback/', import.meta.url).href;
 const DEADLINE = 8000;  // ms a request may take before the page stops waiting for it
+const SLOW = 3000;      // ms after which a wait for the live feed is said to be slow
 const STALE = 180;      // minutes after which a reading or a run is marked stale (estimated)
 const TZ = 'America/Toronto';
 const DIRS = [['to_canada', 'To Canada', 'CBSA'], ['to_us', 'To the US', 'U.S. CBP']];
@@ -255,16 +256,28 @@ function state(note, retry, saved) {
   for (const id of ['now', 'hours']) $(id).setAttribute('aria-busy', 'false');
 }
 
+let loading = 0;  // bumped by each start(): a load that a later one replaced draws nothing
 async function start(want) {
+  const mine = ++loading;
   for (const id of ['now', 'hours']) $(id).setAttribute('aria-busy', 'true');
   $('retry').hidden = $('use-saved').hidden = true;
   if (D) $('data-note').textContent = 'Loading…';
   let next = null, why = '';
+  // a slow live feed is said to be slow well before DEADLINE, with the snapshot one click away
+  const slow = want !== 'saved' && setTimeout(() => {
+    if (mine !== loading) return;
+    $('data-note').textContent = 'Still waiting for the live feed…';
+    $('use-saved').hidden = !!D && !D.live;  // not offered while the snapshot is what is on screen
+  }, SLOW);
   if (want !== 'saved') try { next = await load(LIVE, true); } catch (e) { why = e.message; }
+  clearTimeout(slow);
+  if (mine !== loading) return;
   if (!next) try { next = { ...await load(SAVED, false), why }; } catch (e) {
+    if (mine !== loading) return;
     if (!D) { $('live-badge').textContent = 'No data loaded.'; $('now-note').textContent = 'The readings could not be loaded.'; }
     return state(`Couldn't load the readings (live data: ${why || 'not tried'}; saved snapshot: ${e.message}).${D ? ' Still showing what was loaded before.' : ''}`, true);
   }
+  if (mine !== loading) return;
   const before = D;
   D = next;
   const { summary: s, manifest: m, live } = D;
