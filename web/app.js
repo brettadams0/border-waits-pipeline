@@ -291,7 +291,13 @@ $('heat').addEventListener('click', (e) => {
   if (!b) return;
   [$('pick-crossing').value, $('pick-direction').value, $('pick-lane').value] = b.dataset.k.split('|');
   renderChart();
+  reveal($('chart'));
 });
+// On a phone the chart sits a screen below the grid: bring it into view, without moving focus.
+function reveal(el) {
+  const r = el.getBoundingClientRect(), dy = r.bottom > innerHeight ? Math.min(r.bottom - innerHeight + 8, r.top - 8) : r.top < 0 ? r.top - 8 : 0;
+  if (dy) scrollBy({ top: dy, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+}
 new ResizeObserver(() => D && renderChart()).observe($('chart'));
 // Ages are recomputed from what is already loaded; nothing is downloaded again.
 setInterval(() => { if (D) { renderHead(); renderNow(); renderPipeline(true); } }, 30000);

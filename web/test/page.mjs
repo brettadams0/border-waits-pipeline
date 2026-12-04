@@ -17,8 +17,8 @@ const srv = serve(dataDir);
 const b = await launch();
 
 // Opens the page with the test's clock and any intercepted requests; collects errors and requests.
-async function open(width, { routes = {}, now = T0, height = 844 } = {}) {
-  const ctx = await b.newContext({ viewport: { width, height } });
+async function open(width, { routes = {}, now = T0, height = 844, reducedMotion } = {}) {
+  const ctx = await b.newContext({ viewport: { width, height }, reducedMotion });
   const p = await ctx.newPage();
   p.errors = []; p.reqs = [];
   p.on('console', (m) => m.type() === 'error' && !/404|Failed to load resource|net::ERR/.test(m.text()) && p.errors.push(m.text()));
@@ -251,6 +251,23 @@ for (const w of [320, 390, 768, 1440]) {
   const g = await p.evaluate(() => ({ pressed: [...document.querySelectorAll('#heat button')].map((x) => x.getAttribute('aria-pressed')).indexOf('true'),
     picks: ['crossing', 'direction', 'lane'].map((k) => document.getElementById('pick-' + k).value).join('|'), k: document.querySelectorAll('#heat button')[5].dataset.k }));
   out('heat grid: choosing a row charts that series', g.pressed === 5 && g.picks === g.k, g);
+  await p.context().close();
+}
+{
+  // on a phone the chart is a screen below the grid; with reduced motion the jump is instant
+  const p = await open(390, { reducedMotion: 'reduce' });
+  await p.settle();
+  const where = () => p.evaluate(() => { const r = document.getElementById('chart').getBoundingClientRect();
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), y: scrollY, focus: document.activeElement.dataset.k || document.activeElement.tagName }; });
+  const before = await where();
+  await p.focus('#heat button >> nth=1');
+  await p.keyboard.press('Enter');
+  const after = await where(), k = await p.evaluate(() => document.querySelectorAll('#heat button')[1].dataset.k);
+  await p.evaluate(() => scrollBy(0, -100));
+  await p.click('#heat button >> nth=10');
+  const again = await where();
+  out('heat grid at 390: choosing a row scrolls the chart into view, focus stays on the row',
+    before.top > 844 && after.top >= 0 && after.bottom <= 844 && after.focus === k && again.bottom <= 844 && again.top >= 0, { before, after, again, k });
   await p.context().close();
 }
 
