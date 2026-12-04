@@ -271,4 +271,22 @@ for (const w of [320, 390, 768, 1440]) {
   await p.context().close();
 }
 
+// ---------- the two disclosures show a marker that turns when open (display: flex drops the native one) ----------
+for (const reducedMotion of ['no-preference', 'reduce']) {
+  const p = await open(1440, { height: 900, reducedMotion });
+  await p.settle();
+  const marks = () => p.evaluate(() => [...document.querySelectorAll('summary')].map((s) => {
+    const m = getComputedStyle(s, '::before');
+    return { w: parseFloat(m.width), clip: m.clipPath !== 'none', t: m.transform, dur: m.transitionDuration };
+  }));
+  const closed = await marks();
+  await p.click('#hours summary');
+  await p.waitForTimeout(400);
+  const opened = await marks();
+  out(`disclosures (${reducedMotion}): each summary has a triangle, turned down when open${reducedMotion === 'reduce' ? ', with no transition' : ''}`,
+    closed.length === 2 && closed.every((m) => m.w > 0 && m.clip && m.t === 'none') && opened[0].t !== 'none' && opened[1].t === 'none'
+    && closed.every((m) => (reducedMotion === 'reduce') === (m.dur === '0s')), { closed, opened });
+  await p.context().close();
+}
+
 await b.close(); srv.close(); summary();

@@ -340,8 +340,14 @@ svg.chart { display: block; max-width: 100%; }
 .chart .axis { stroke: var(--border-strong); }
 .chart text { fill: var(--muted); font: 11px var(--mono); }
 details { margin-top: 10px; }
-summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--soft); }
+summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--soft); list-style: none; }
+summary::-webkit-details-marker { display: none; }
+/* display: flex drops the native marker; this triangle stands in for it and turns down when open */
+summary::before { content: ""; flex: none; width: 7px; height: 9px; background: var(--muted); clip-path: polygon(0 0, 100% 50%, 0 100%);
+  transition: transform var(--dur) var(--ease-out); }
+details[open] > summary::before { transform: rotate(90deg); }
 summary:hover { color: var(--text); }
+summary:hover::before { background: currentColor; }
 
 .badge { display: inline-block; padding: 0 6px; border-radius: 4px; font: 500 var(--fs-xs)/1.6 var(--mono); border: 1px solid currentColor; }
 .badge.stale, .badge.error, .badge.failing { color: var(--red); }
