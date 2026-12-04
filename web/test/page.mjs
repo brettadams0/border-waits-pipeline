@@ -290,6 +290,35 @@ for (const w of [320, 390, 768, 1440]) {
   await p.context().close();
 }
 
+// ---------- the chart's readout: one hour's values in words, by pointer, tap or keys ----------
+{
+  const key = { crossing_id: summary0.crossings[0].crossing_id, direction: 'to_us', lane: 'travellers' };
+  const row = (h, days, median) => ({ ...key, local_hour: h, n: days * 2, days, valid_days: days, median_delay_min: median, p90_delay_min: median + 12 });
+  const p = await open(390, { routes: live((m, s) => { s.by_hour = [row(6, 15, 8), row(7, 15, 31), row(8, 4, 12), row(9, 1, 50)]; s.chart = { ...s.chart, min_days_point: 3, min_days_solid: 7, min_days_band: 14 }; }) });
+  await p.settle();
+  for (const [k, v] of Object.entries({ crossing: key.crossing_id, direction: key.direction, lane: key.lane })) await p.selectOption('#pick-' + k, v);
+  const read = () => p.evaluate(() => [document.getElementById('chart-read').textContent, document.querySelector('#chart circle.on')?.dataset.h]);
+  const first = await read();
+  await p.locator('#chart svg').scrollIntoViewIfNeeded();
+  const svg = await p.locator('#chart svg').boundingBox(), x = (h) => svg.x + 30 + h / 23 * (svg.width - 42);
+  await p.mouse.click(x(8) + 3, svg.y + 100);
+  const tapped = await read();
+  await p.mouse.click(x(9), svg.y + 100);   // too few days: the nearest drawn hour is read instead
+  const gap = await read();
+  await p.focus('#chart svg'); await p.keyboard.press('Home');
+  const home = await read();
+  await p.keyboard.press('ArrowRight');
+  const right = await read();
+  await p.evaluate(() => window.dispatchEvent(new Event('resize')));
+  await p.setViewportSize({ width: 380, height: 844 }); await p.waitForTimeout(200);
+  const kept = await read();
+  out('chart readout: opens on the longest median, and pointer, tap and arrow keys read any drawn hour, as the table has it',
+    first[0] === '7:00 · median 31 min · p90 43 min · 15 days (the longest median). Hover or tap the chart for other hours.' && first[1] === '7'
+    && tapped[0] === '8:00 · median 12 min · 4 days.' && tapped[1] === '8' && gap[1] === '8' && home[0] === '6:00 · median 8 min · p90 20 min · 15 days.' && right[1] === '7' && kept[1] === '7' && p.errors.length === 0,
+    { first, tapped, gap, home, right, kept, errors: p.errors });
+  await p.context().close();
+}
+
 // ---------- the two disclosures show a marker that turns when open (display: flex drops the native one) ----------
 for (const reducedMotion of ['no-preference', 'reduce']) {
   const p = await open(1440, { height: 900, reducedMotion });

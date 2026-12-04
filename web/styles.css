@@ -349,6 +349,10 @@ svg.chart { display: block; max-width: 100%; }
 .chart .dot.few { fill: var(--surface); stroke: var(--teal); stroke-width: 1.5; }
 .chart .gap { stroke: var(--faint); stroke-width: 2; stroke-linecap: round; }
 .chart .axis { stroke: var(--border-strong); }
+.chart .guide { stroke: var(--border-strong); stroke-dasharray: 2 3; }
+.chart .dot.on { r: 6px; stroke: var(--text); }
+svg.chart:focus:not(:focus-visible) { outline: none; }   /* a tap or click focuses it; only keys show the ring */
+#chart-read { color: var(--soft); font-variant-numeric: tabular-nums; }
 .chart text { fill: var(--muted); font: 11px var(--mono); }
 details { margin-top: 10px; }
 summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--soft); list-style: none; }
@@ -404,6 +408,7 @@ textarea { display: block; width: 100%; min-height: 11em; margin-top: 4px; paddi
 #now-note { min-height: 1.6em; }
 .map { min-height: 245px; }
 .heat { min-height: 477px; }
+#chart-read { min-height: 1.6em; }
 #chart-key { min-height: 1.6em; }
 #chart-days { min-height: 3.1em; }
 #pipeline { min-height: 157px; }
@@ -420,6 +425,7 @@ textarea { display: block; width: 100%; min-height: 11em; margin-top: 4px; paddi
   #now-note { min-height: 4.7em; }
   .map { min-height: 350px; }
   .heat { min-height: 697px; }
+  #chart-read { min-height: 3.1em; }
   #chart-key { min-height: 4.7em; }
   #chart-days { min-height: 9.3em; }
   #pipeline { min-height: 224px; }
