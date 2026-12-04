@@ -190,8 +190,8 @@ async function reset(note) {
     await boot();
     await openData({ ...d, summary: { chart: d.gates } });
     setBusy(false);
-    setEditor(PRESETS[$('sql-preset').value](open.gates), true);
-    say(note || 'Session reset: the tables are restored and the editor is back on the selected question.');
+    // the reset replaces the worker, not the visitor's SQL: the editor keeps what it had
+    say(note || 'Session reset: the tables are restored. The editor was left as it was.');
   } catch (e) {
     $('sql-console').hidden = true;
     $('sql-load').hidden = false;

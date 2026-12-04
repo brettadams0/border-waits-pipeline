@@ -100,10 +100,11 @@ for (const w of [1440, 390]) {
   r = await p.run('select count(*) from agg_wait_by_hour');
   const broken = r.err;
   await p.click('#sql-reset'); await p.idle();
-  const resetStatus = await p.status();
+  const resetStatus = await p.status(), kept = await p.inputValue('#sql-editor');
   r = await p.run('select count(*) as n from agg_wait_by_hour');
   const again = await runModels(p);
   out(`w${w} sql: Reset session restores the tables, and the models run after it`, broken && /^Session reset/.test(resetStatus) && !r.err && r.rows === 1 && okModels(again), { broken, resetStatus, r, again });
+  out(`w${w} sql: Reset session keeps the SQL in the editor`, kept === 'select count(*) from agg_wait_by_hour', kept);
 
   // the visitor's own query survives a preset or model choice
   await p.fill('#sql-editor', 'select 7 as mine');
