@@ -121,7 +121,8 @@ function cell(v, type) {
   else if (/^Date/.test(type)) v = new Date(Number(v)).toISOString().slice(0, 10);
   // a double prints without its binary noise (8.000000000000007 is 8); a bigint prints in full, never through Number
   const s = String(typeof v === 'number' && !Number.isInteger(v) ? parseFloat(v.toPrecision(12)) : v);
-  return `<td${typeof v === 'number' || typeof v === 'bigint' ? ' class="num"' : ''}>${esc(s.length > 300 ? `${s.slice(0, 300)}…` : s)}</td>`;
+  const cls = typeof v === 'number' || typeof v === 'bigint' ? ' class="num"' : /^(Timestamp|Date)/.test(type) ? ' class="time"' : '';
+  return `<td${cls}>${esc(s.length > 300 ? `${s.slice(0, 300)}…` : s)}</td>`;
 }
 
 function show(fields, rows, more, sql) {

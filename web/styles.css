@@ -391,9 +391,11 @@ textarea { display: block; width: 100%; min-height: 11em; margin-top: 4px; paddi
 #sql-result .scroll { max-height: 30rem; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 #sql-result caption { padding: 8px; }
 #sql-result thead th { position: sticky; top: 0; background: var(--surface-2); }
-#sql-result td, #sql-result th { max-width: 28rem; overflow-wrap: anywhere; }
-#sql-result td, #sql-result th { white-space: nowrap; }
-#sql-result td:not(.num):not(.none) { white-space: normal; min-width: 8ch; }
+/* Numbers, times and names stay on one line (the box scrolls); text wraps at its spaces. break-word, unlike
+   anywhere, leaves a column as wide as its longest word, so to_canada is never split; only a word longer
+   than 28rem is. */
+#sql-result td, #sql-result th { max-width: 28rem; white-space: nowrap; }
+#sql-result td:not(.num):not(.none):not(.time) { white-space: normal; overflow-wrap: break-word; }
 #sql-result[aria-busy="true"] { opacity: 0.55; }
 .live-badge { margin: 12px 0 0; color: var(--soft); font: var(--fs-sm)/1.5 var(--mono); }
 /* Reserved space, so nothing moves when the data arrives (CLS): each box's measured height with data
