@@ -1,0 +1,44 @@
+{
+  "about": "DuckDB-Wasm for the SQL console, served from this site. Rebuilt by scripts/vendor-duckdb/build.mjs; checked by web/test/vendor.mjs.",
+  "duckdb_wasm": "1.32.0",
+  "tarballs": {
+    "@duckdb/duckdb-wasm@1.32.0": {
+      "resolved": "https://registry.npmjs.org/@duckdb/duckdb-wasm/-/duckdb-wasm-1.32.0.tgz",
+      "integrity": "sha512-IewXTNYEjsZCPE9weUWgtjGxUlMRo7qhX0GF6tq/KjK8bnY+RAl4cyUdYUfcdzbyb4b9ZxPC+FOsCcxgaKFWMg=="
+    },
+    "apache-arrow@17.0.0": {
+      "resolved": "https://registry.npmjs.org/apache-arrow/-/apache-arrow-17.0.0.tgz",
+      "integrity": "sha512-X0p7auzdnGuhYMVKYINdQssS4EcKec9TCXyez/qtJt32DrIMGbzqiaMiQ0X6fQlQpw8Fl0Qygcv4dfRAr5Gu9Q=="
+    },
+    "flatbuffers@24.12.23": {
+      "resolved": "https://registry.npmjs.org/flatbuffers/-/flatbuffers-24.12.23.tgz",
+      "integrity": "sha512-dLVCAISd5mhls514keQzmEG6QHmUUsNuWsb4tFafIUwvvgDjXhtfAYSKOzt5SWOy+qByV5pbsDZ+Vb7HUOBEdA=="
+    },
+    "tslib@2.9.1": {
+      "resolved": "https://registry.npmjs.org/tslib/-/tslib-2.9.1.tgz",
+      "integrity": "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="
+    }
+  },
+  "files": {
+    "duckdb-browser-eh.worker.js": {
+      "sha256": "f8ab72b6b90b3ad83077d47426d4a99d5d9a4c7e07cba1a2be37d655adc7c1ab",
+      "bytes": 772759,
+      "from": "@duckdb/duckdb-wasm@1.32.0/dist/duckdb-browser-eh.worker.js"
+    },
+    "duckdb-eh.wasm": {
+      "sha256": "4c221bfa59c11f24dbd750e70c90b9252eca6eec5633936e6a2ec766e55fd879",
+      "bytes": 34242586,
+      "from": "@duckdb/duckdb-wasm@1.32.0/dist/duckdb-eh.wasm"
+    },
+    "duckdb-browser.mjs": {
+      "sha256": "69c7e67b41c57e9092ccf9eb609d94c12f917a41949863a56edeaabfeb4b6c62",
+      "bytes": 227413,
+      "from": "@duckdb/duckdb-wasm@1.32.0/dist/duckdb-browser.mjs bundled by esbuild 0.28.2 with apache-arrow, flatbuffers, tslib"
+    },
+    "THIRD_PARTY_LICENSES.txt": {
+      "sha256": "4799721ec1ca800eb61f3a99d1ea35ad59675daac31915a27e7c586a3146c6ef",
+      "bytes": 125997,
+      "from": "licence and notice files of the packages above"
+    }
+  }
+}
