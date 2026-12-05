@@ -1,7 +1,11 @@
 // The SQL console. Loaded with import() only after the button is clicked.
-// DuckDB-Wasm is pinned to 1.32.0, whose engine is v1.4.3, the same DuckDB the pipeline runs in CI.
-const DUCKDB = 'https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.32.0/+esm';
-const TOTAL_MB = 7.7;   // measured transfer on click
+// DuckDB-Wasm is pinned to 1.32.0, whose engine is v1.4.3, the same DuckDB the pipeline runs in CI. It is served
+// from this site (vendor/duckdb/, built from the npm release by scripts/vendor-duckdb), not from a CDN.
+const VENDOR = new URL('vendor/duckdb/', import.meta.url).href;
+const DUCKDB = VENDOR + 'duckdb-browser.mjs';
+// Only the EH build is shipped: every browser with WebAssembly exception handling (all current ones) runs it.
+const BUNDLES = { eh: { mainModule: VENDOR + 'duckdb-eh.wasm', mainWorker: VENDOR + 'duckdb-browser-eh.worker.js' } };
+const TOTAL_MB = 8.6;   // transfer on click, gzipped as Pages serves it: engine 7.9 MB, Parquet extension 0.7 MB (ICU, 2 MB, loads on a time-zone query)
 const MAX_ROWS = 200;   // rows fetched and shown; the rest of a longer result is never pulled from DuckDB
 const STALL = 45000;    // ms without download progress before the load is given up
 const $ = (id) => document.getElementById(id);
@@ -74,14 +78,15 @@ function shutdown() {
 async function boot(progress) {
   // a failed import() can be remembered by the browser for the page's lifetime: retry under a new URL
   lib ||= await import(DUCKDB + (boot.tries++ ? `?retry=${boot.tries}` : ''));
-  const bundle = await lib.selectBundle(lib.getJsDelivrBundles());
-  const url = URL.createObjectURL(new Blob([`importScripts("${bundle.mainWorker}");`], { type: 'text/javascript' }));
-  worker = new Worker(url);
+  // selectBundle returns mvp where the browser lacks exception handling; that build isn't shipped
+  const bundle = await lib.selectBundle({ mvp: { mainModule: '', mainWorker: '' }, ...BUNDLES });
+  if (bundle.mainModule !== BUNDLES.eh.mainModule) throw Error('this browser lacks WebAssembly exception handling, which DuckDB-Wasm needs here');
+  worker = new Worker(bundle.mainWorker);
   db = new lib.AsyncDuckDB(new lib.VoidLogger(), worker);
   let last = Date.now(), watch;
   try {
     await new Promise((ok, no) => {
-      worker.addEventListener('error', () => no(Error('the DuckDB worker could not be loaded from cdn.jsdelivr.net')), { once: true });
+      worker.addEventListener('error', () => no(Error('the DuckDB worker could not be loaded')), { once: true });
       watch = setInterval(() => Date.now() - last > STALL && no(Error(`the download stalled for ${STALL / 1000} s`)), 1000);
       db.instantiate(bundle.mainModule, bundle.pthreadWorker, (p) => {
         last = Date.now();
@@ -90,12 +95,13 @@ async function boot(progress) {
       }).then(ok, no);
     });
     conn = await db.connect();
+    // The Parquet and ICU extensions load from vendor/duckdb/extensions/ too, not extensions.duckdb.org.
+    await conn.query(`set custom_extension_repository = '${VENDOR}extensions'`);
   } catch (e) {
     shutdown();
     throw e;
   } finally {
     clearInterval(watch);
-    URL.revokeObjectURL(url);
   }
 }
 boot.tries = 0;

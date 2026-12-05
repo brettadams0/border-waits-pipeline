@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self'; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>border-waits · live demo | Brett Adams</title>
 <meta name="description" content="Border wait-time estimates from the Canadian and U.S. border agencies, collected on a schedule, tested, and queryable with SQL in your browser.">
@@ -105,7 +106,7 @@
         <option value="4">Monthly service standard since 2019</option>
         <option value="5">How soon is an update fetched?</option>
       </select></label>
-      <button type="button" id="sql-load" disabled>Load DuckDB and run it (about 7.7 MB)</button>
+      <button type="button" id="sql-load" disabled>Load DuckDB and run it (about 8.6 MB)</button>
     </div>
     <p id="sql-status" role="status"></p>
     <div id="sql-console" hidden>

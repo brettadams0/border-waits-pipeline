@@ -50,15 +50,18 @@ jobs:
       - name: Page tests
         run: NODE_PATH="$(npm root -g)" node web/test/page.mjs public/data/v1
 
+      # The self-hosted DuckDB-Wasm in web/vendor/duckdb/ against its manifest's hashes, and the page's CSP.
+      - name: Vendored DuckDB and CSP
+        run: NODE_PATH="$(npm root -g)" node web/test/vendor.mjs
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: fixture-export
           path: public/data/v1
           retention-days: 3
 
-  # The SQL console with the real DuckDB-Wasm. It downloads the engine from cdn.jsdelivr.net and its
-  # extensions from extensions.duckdb.org, so a failure here can be theirs: it is its own job, and the
-  # offline job above never depends on it.
+  # The SQL console with the real DuckDB-Wasm, served with its extensions from web/vendor/duckdb/. Slow, so
+  # it is its own job. The rebuild check after it needs npm and extensions.duckdb.org.
   sql-console:
     needs: test
     runs-on: ubuntu-24.04
@@ -81,3 +84,10 @@ jobs:
 
       - name: SQL console tests (network)
         run: NODE_PATH="$(npm root -g)" node web/test/sql.mjs public/data/v1
+
+      # npm ci checks each tarball against package-lock.json and build.mjs each extension against its pinned
+      # sha256; the build must then reproduce web/vendor/duckdb/.
+      - name: web/vendor/duckdb/ rebuilds from the pinned npm releases
+        run: |
+          npm ci --prefix scripts/vendor-duckdb
+          node scripts/vendor-duckdb/build.mjs --check

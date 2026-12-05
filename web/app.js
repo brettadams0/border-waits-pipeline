@@ -19,6 +19,18 @@ const toDate = (s) => new Date(String(s).replace(' ', 'T').replace(/([+-]\d\d)$/
 const clock = (d, o = { dateStyle: 'medium', timeStyle: 'short' }) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, ...o }).format(d);
 const span = (min) => { const m = Math.round(min); return m < 1 ? 'under a minute' : m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.round(m / 1440)} days`; };
 const age = (t) => (Date.now() - toDate(t)) / 6e4;
+// The page's CSP (style-src 'self') refuses inline style attributes in markup, so computed sizes and positions are
+// written as data-w, data-p, data-left and data-width (percentages) and applied here through the CSSOM.
+const PCT = { w: '--w', p: '--p', left: 'left', width: 'width' };
+const SIZED = '[data-w],[data-p],[data-left],[data-width]';
+const size = (e) => { for (const [k, prop] of Object.entries(PCT)) if (k in e.dataset) e.style.setProperty(prop, `${e.dataset[k]}%`); };
+new MutationObserver((list) => {
+  for (const m of list) for (const n of m.addedNodes) {
+    if (n.nodeType !== 1) continue;
+    if (n.matches(SIZED)) size(n);
+    n.querySelectorAll(SIZED).forEach(size);
+  }
+}).observe(document.documentElement, { childList: true, subtree: true });
 const badge = (k) => k ? `<span class="badge ${esc(k)}">${esc(k)}</span>` : '';
 
 async function get(url, cache) {
@@ -74,7 +86,7 @@ function reading(r) {
     ? ['none', /pending/i.test(r.status_raw) ? 'Update pending' : /n\/a|not app/i.test(r.status_raw) ? 'Not applicable' : 'No estimate']
     : ['num', r.delay_min ? `${r.delay_min} min` : 'No delay'];
   // a meter per reading on one shared scale (0 to 60 min or more), so lanes compare at a glance
-  return `<td class="${cls}${old ? ' old' : ''}"><b>${v}</b><i class="meter"${r.delay_min ? ` style="--w:${Math.min(100, r.delay_min / 0.6).toFixed(0)}%"` : ''}></i><small>${at ? 'updated' : 'checked'} <time datetime="${t.toISOString()}" title="${esc(clock(t))}">` +
+  return `<td class="${cls}${old ? ' old' : ''}"><b>${v}</b><i class="meter"${r.delay_min ? ` data-w="${Math.min(100, r.delay_min / 0.6).toFixed(0)}"` : ''}></i><small>${at ? 'updated' : 'checked'} <time datetime="${t.toISOString()}" title="${esc(clock(t))}">` +
     `${D.live ? `${span((Date.now() - t) / 6e4)} ago` : clock(t)}</time>${old ? ' · stale' : ''}</small></td>`;
 }
 
@@ -123,12 +135,12 @@ function renderHeat() {
     return `<button type="button" data-k="${esc(k)}" aria-pressed="${k === cur}" aria-label="Chart ${esc(c.display_name)}, ${label}, ${l}"><span>${label} · ${l}</span><span class="cells">` +
       Array.from({ length: 24 }, (_, h) => {
         const r = by.get(`${k}|${h}`);
-        return ok(r) ? `<i style="--p:${(22 + 78 * r.median_delay_min / max).toFixed(0)}%" title="${h}:00: median ${r.median_delay_min} min over ${daysOf(r)} days"></i>`
+        return ok(r) ? `<i data-p="${(22 + 78 * r.median_delay_min / max).toFixed(0)}" title="${h}:00: median ${r.median_delay_min} min over ${daysOf(r)} days"></i>`
           : `<i class="no" title="${h}:00: too few days yet"></i>`;
       }).join('') + '</span></button>';
   }).join('')).join('')).join('') +
     `<p class="scale"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>23:00</span></p>
-    <p class="note"><i style="--p:22%"></i> no delay <i style="--p:61%"></i> ${Math.round(max / 2)} min <i style="--p:100%"></i> ${Math.round(max)} min <i class="no"></i> under ${g.min_days_point} days of estimates</p>`;
+    <p class="note"><i data-p="22"></i> no delay <i data-p="61"></i> ${Math.round(max / 2)} min <i data-p="100"></i> ${Math.round(max)} min <i class="no"></i> under ${g.min_days_point} days of estimates</p>`;
 }
 
 function renderChart() {
@@ -223,9 +235,9 @@ function runs(c) {
   let gap = 0, from = 0;
   edges.forEach((t, i) => { if (i && t - edges[i - 1] > gap) { gap = t - edges[i - 1]; from = +edges[i - 1]; } });
   let days = '';
-  for (let t = end; t > start; t -= 864e5) days += `<span style="left:${x(t - 432e5)}%">${clock(t - 432e5, { weekday: 'short' })}</span>`;
+  for (let t = end; t > start; t -= 864e5) days += `<span data-left="${x(t - 432e5)}">${clock(t - 432e5, { weekday: 'short' })}</span>`;
   return `<div class="runs" role="img" aria-label="${seen.length} runs in the last 7 days; the longest gap was ${span(gap / 6e4)}">` +
-    `<b style="left:${x(from)}%;width:${(gap / 6048e3).toFixed(2)}%"></b>${seen.map((t) => `<i style="left:${x(t)}%"></i>`).join('')}${days}</div>` +
+    `<b data-left="${x(from)}" data-width="${(gap / 6048e3).toFixed(2)}"></b>${seen.map((t) => `<i data-left="${x(t)}"></i>`).join('')}${days}</div>` +
     `<p class="note">Runs that stored readings over the last 7 days (${seen.length}). The schedule asks for two an hour; GitHub runs it best-effort. Shaded: the longest gap, ${span(gap / 6e4)}.</p>`;
 }
 

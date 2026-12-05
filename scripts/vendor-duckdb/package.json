@@ -1,0 +1,17 @@
+{
+  "name": "border-waits-vendor-duckdb",
+  "private": true,
+  "description": "Rebuilds web/vendor/duckdb/ from the npm releases pinned in package-lock.json.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check"
+  },
+  "dependencies": {
+    "@duckdb/duckdb-wasm": "1.32.0",
+    "apache-arrow": "17.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
