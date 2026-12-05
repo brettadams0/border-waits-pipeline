@@ -38,7 +38,7 @@ async function open(width, { routes = {}, now = T0, height = 844, reducedMotion 
     const row = [...document.querySelectorAll('#now-table tbody')][c] && [...document.querySelectorAll('#now-table tbody')][c].querySelectorAll('tr');
     const tr = row && [...row].find((r) => r.querySelector('th[scope="row"]')?.textContent.startsWith(d));
     const td = tr && tr.querySelectorAll('td')[l];
-    return td ? { text: [...td.children].map((e) => e.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' '), cls: td.className, meter: td.querySelector('.meter')?.getAttribute('style') || '' } : null;
+    return td ? { text: [...td.children].map((e) => e.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' '), cls: td.className, meter: (() => { const w = td.querySelector('.meter')?.style.getPropertyValue('--w'); return w ? `--w:${w}` : ''; })() } : null;
   }, [crossing, direction, lane]);
   return p;
 }
@@ -74,7 +74,7 @@ for (const w of [320, 390, 768, 1440]) {
   out(`w${w}: chart drawn at 1:1, so its labels are a real ${g.font}px (was 11px scaled to 3.9px at 320)`, Math.abs(g.scale - 1) < 0.01 && g.font >= 11, g);
   out(`w${w}: schematic, 12 x 24 heat grid, run strip and 4 step tiles are drawn from the data`, g.map === 3 && g.heat.length === 12 && g.heat.every((n) => n === 24) && g.runs === manifest0.cadence.recent_runs.filter((t) => Date.parse(t) >= T0 - 7 * 864e5).length && g.how === 4, g);
   out(`w${w}: pipeline summary and collecting line come from the manifest; no control under 24px`, /Last successful run: .*\(10 min ago\)/.test(g.pipe) && /^Collecting since \w/.test(g.collecting) && g.small === 0, g);
-  out(`w${w}: nothing from jsDelivr or extensions.duckdb.org before the click`, !p.reqs.some((u) => /jsdelivr|extensions\.duckdb/.test(u)), p.reqs.filter((u) => !u.includes('127.0.0.1')));
+  out(`w${w}: no DuckDB file (vendor/duckdb/ or extensions.duckdb.org) before the click`, !p.reqs.some((u) => /jsdelivr|extensions\.duckdb|\/vendor\/duckdb\//.test(u)), p.reqs.filter((u) => !u.includes('127.0.0.1')));
   await p.context().close();
 }
 

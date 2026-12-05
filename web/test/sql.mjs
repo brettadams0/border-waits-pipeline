@@ -1,6 +1,6 @@
 // The SQL console in Chromium, with the real DuckDB-Wasm: node web/test/sql.mjs <data-dir>
-// Needs the network (cdn.jsdelivr.net and extensions.duckdb.org), so it is kept apart from page.mjs:
-// a failure here can be the CDN's. The data is local and every fault is injected by interception.
+// DuckDB-Wasm itself is served from web/vendor/duckdb/, but its Parquet extension still comes from
+// extensions.duckdb.org, so this needs the network and is kept apart from page.mjs: a failure here can be theirs. The data is local and every fault is injected by interception.
 import fs from 'node:fs'; import path from 'node:path';
 import { serve, launch, out, summary, LIVE, SAVED } from './serve.mjs';
 
@@ -8,13 +8,13 @@ const dataDir = path.resolve(process.argv[2]);
 const manifest = JSON.parse(fs.readFileSync(path.join(dataDir, 'manifest.json')));
 const srv = serve(dataDir);
 const b = await launch();
-const CDN = /jsdelivr|extensions\.duckdb/;
 
 async function open(width, routes = {}, context = {}) {
   const ctx = await b.newContext({ viewport: { width, height: 900 }, ...context });
   const p = await ctx.newPage();
   p.errors = []; p.reqs = []; p.workers = 0;
   p.on('pageerror', (e) => p.errors.push(`uncaught: ${e.message}`));
+  p.on('console', (m) => /Content.Security.Policy|Refused to/i.test(m.text()) && p.errors.push(`csp: ${m.text()}`));
   p.on('request', (r) => p.reqs.push(r.url()));
   p.on('worker', () => p.workers++);
   for (const [glob, handler] of Object.entries(routes)) await p.route(glob, handler);
@@ -47,11 +47,11 @@ const okModels = (got) => got.length === 3 && got.every((r) => !r.err && r.rows 
 for (const w of [1440, 390]) {
   const p = await open(w);
   const sizes = [];
-  p.on('requestfinished', async (r) => { try { const s = await r.sizes(); sizes.push([new URL(r.url()).origin, s.responseBodySize + s.responseHeadersSize]); } catch {} });
+  p.on('requestfinished', async (r) => { try { const s = await r.sizes(); sizes.push([r.url(), s.responseBodySize + s.responseHeadersSize]); } catch {} });
   await p.load();
   await p.waitForTimeout(500);
   // measured here, before Reset or a hard Stop start further workers (each one fetches the engine again)
-  const firstLoad = sizes.filter(([o]) => !o.includes('127.0.0.1'));
+  const firstLoad = sizes.slice();
   let r = await p.result();
   out(`w${w} sql: loads and runs the selected question`, !r.err && r.rows > 0 && /^DuckDB v1\.4\.3 in your browser/.test(r.status), r);
   out(`w${w} sql: the page is no wider than the viewport once the console is open (was 573px at 390)`, await p.sw() === w, await p.sw());
@@ -131,10 +131,13 @@ for (const w of [1440, 390]) {
   out(`w${w} sql: Ctrl+Enter runs the editor`, r.first && r.first[0] === '99', r);
 
   if (w === 1440) {
-    const bytes = firstLoad.reduce((a, [, n]) => a + n, 0);
+    const vendor = firstLoad.filter(([u]) => u.includes('/border-waits/vendor/duckdb/')).map(([u]) => new URL(u).pathname.split('/').pop()).sort();
+    out('sql: DuckDB loads from vendor/duckdb/ on this site: the module, its worker and the EH .wasm, once each',
+      JSON.stringify(vendor) === JSON.stringify(['duckdb-browser-eh.worker.js', 'duckdb-browser.mjs', 'duckdb-eh.wasm']), vendor);
     const origins = [...new Set(p.reqs.filter((u) => /^https?:/.test(u) && !u.includes('127.0.0.1')).map((u) => new URL(u).origin))].sort();
-    out('sql: third-party origins are exactly jsDelivr and extensions.duckdb.org', JSON.stringify(origins) === JSON.stringify(['https://cdn.jsdelivr.net', 'https://extensions.duckdb.org']), origins);
-    out('sql: the first load is under 8.5 MB from third parties, in at most 8 requests', bytes > 1e6 && bytes < 8.5e6 && firstLoad.length <= 8, { bytes, requests: firstLoad.length, list: firstLoad.map(([o, n]) => `${o} ${n}`) });
+    out('sql: the only third-party origin is extensions.duckdb.org (Parquet); nothing from a CDN', JSON.stringify(origins) === JSON.stringify(['https://extensions.duckdb.org']), origins);
+    const third = firstLoad.filter(([u]) => !u.startsWith('http://127.0.0.1')), bytes = third.reduce((a, [, n]) => a + n, 0);
+    out('sql: the first load takes under 2 MB from third parties, in at most 2 requests', bytes > 1e5 && bytes < 2e6 && third.length <= 2, { bytes, list: third.map(([u, n]) => `${u} ${n}`) });
   }
   out(`w${w} sql: no uncaught errors through all of it`, p.errors.length === 0, p.errors);
   await p.context().close();
@@ -182,14 +185,14 @@ for (const w of [320, 768]) {
 }
 {
   let blocked = true;
-  const p = await open(1440, { 'https://cdn.jsdelivr.net/**': (r) => blocked ? r.abort() : r.continue() });
+  const p = await open(1440, { '**/border-waits/vendor/duckdb/**': (r) => blocked ? r.abort() : r.continue() });
   await p.click('#sql-load');
   await p.waitForFunction(() => /Couldn't start/.test(document.getElementById('sql-status').textContent), null, { timeout: 60000 });
   const failed = await p.evaluate(() => [document.getElementById('sql-status').textContent, document.getElementById('sql-load').disabled]);
   blocked = false;
   await p.load();
   const r = await p.result();
-  out('sql: a blocked CDN -> error and retry; the retry loads DuckDB', /Couldn't start the SQL console/.test(failed[0]) && failed[1] === false && !r.err && r.rows > 0, { failed, r });
+  out('sql: blocked DuckDB files -> error and retry; the retry loads DuckDB', /Couldn't start the SQL console/.test(failed[0]) && failed[1] === false && !r.err && r.rows > 0, { failed, r });
   await p.context().close();
 }
 

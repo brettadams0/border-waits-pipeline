@@ -111,7 +111,8 @@ The page tests need Node and Playwright with Chromium, and an export to show:
 (cd dbt && ../.venv/bin/dbt build --profiles-dir . --vars "{run_id: fx-2026111418, datastore: ../datastore}" --exclude tag:freshness)
 .venv/bin/python -m export --run-id fx-2026111418 --generated-at 2026-11-14T18:30:00Z
 node web/test/page.mjs public/data/v1     # offline: states, freshness, chart, snapshot
-node web/test/sql.mjs public/data/v1      # needs jsDelivr and extensions.duckdb.org: the SQL console with real DuckDB-Wasm
+node web/test/vendor.mjs                  # offline: the vendored DuckDB-Wasm against its manifest, and the page's CSP
+node web/test/sql.mjs public/data/v1      # needs extensions.duckdb.org (Parquet): the SQL console with real DuckDB-Wasm
 ```
 
 ## Operations
@@ -161,6 +162,20 @@ Seen in the live feeds and handled in the code (each has a test):
 here (everything but `web/test/`). It reads `manifest.json`, `status.json` and the summary; DuckDB-Wasm
 loads only when the visitor asks for the SQL console. If the live files can't be loaded or fail the
 contract, it shows `web/fallback/`, labelled as a saved snapshot, and the console runs on that.
+
+DuckDB-Wasm 1.32.0 is served from `web/vendor/duckdb/`, not a CDN, so the page's Content-Security-Policy
+allows scripts, workers and connections from its own origin only. The worker and the EH `.wasm` are the npm
+release's files byte for byte; `duckdb-browser.mjs` is its ESM entry bundled with `apache-arrow` by esbuild.
+`manifest.json` records each file's sha256 and the tarballs' `dist.integrity`. To rebuild, or to upgrade
+(change the versions in `scripts/vendor-duckdb/package.json` and the pinned integrity in `build.mjs` and
+`web/test/vendor.mjs`):
+
+```sh
+npm ci --prefix scripts/vendor-duckdb          # npm verifies every tarball against the lockfile
+node scripts/vendor-duckdb/build.mjs           # writes web/vendor/duckdb/; --check compares instead
+```
+
+The DuckDB worker still downloads its Parquet extension from extensions.duckdb.org.
 
 Deploy order when the export and the page change together: merge here first and let one run publish
 the new export, then sync the site. The page tolerates an older export (fields it doesn't find fall

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 export const web = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const T = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.sql': 'text/plain',
+const T = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.sql': 'text/plain',
   '.parquet': 'application/octet-stream', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
 
 // web/ is served at /border-waits/ and dataDir at /border-waits-pipeline/data/v1/, as on the site.
