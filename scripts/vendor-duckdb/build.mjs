@@ -5,7 +5,8 @@
 //   node scripts/vendor-duckdb/build.mjs                # write web/vendor/duckdb/
 //   node scripts/vendor-duckdb/build.mjs --check        # rebuild in a temporary directory; fail unless it is identical
 //
-// The worker and the .wasm module are copied byte for byte from the @duckdb/duckdb-wasm tarball.
+// The worker and the .wasm module are copied byte for byte from the @duckdb/duckdb-wasm tarball, and the
+// Parquet and ICU extensions from extensions.duckdb.org, each checked against a pinned sha256.
 // duckdb-browser.mjs imports apache-arrow by bare name, which a browser can't resolve, so it is bundled
 // with its imports by the pinned esbuild. manifest.json records each file's sha256 and where it came from;
 // web/test/vendor.mjs re-checks those hashes offline.
@@ -44,6 +45,31 @@ for (const f of ['duckdb-browser-eh.worker.js', 'duckdb-eh.wasm']) {
   record(f, `${DUCKDB}@${duck.version}/dist/${f}`);
 }
 
+// The two DuckDB extensions the console autoloads (Parquet for the data, ICU for time zones), from DuckDB's
+// extension repository. DuckDB checks their signatures when it loads them; the sha256 here pins the exact files.
+// sql-console.js points custom_extension_repository at extensions/ so they're served from this site too.
+const ENGINE = 'v1.4.3';
+const EXTENSIONS = {
+  parquet: '22765c8f7dc741cda2b571a66ac7bb355295d7d69a6c37e5315b265672984f55',
+  icu: 'c152a87bf98d792ad64ef0b7bf2df89ab06ace37f49edd00b378da6163e8b38c',
+};
+// Their licences, copied from duckdb/duckdb at tag v1.4.3 (d1dc88f9) into licences/.
+const EXTENSION_LICENCES = () => [
+  ['The parquet and icu extensions (DuckDB v1.4.3, MIT)', 'duckdb-v1.4.3-LICENSE.txt'],
+  ['ICU, compiled into the icu extension (Unicode License)', 'duckdb-v1.4.3-icu-LICENSE.txt'],
+].map(([what, f]) => `${what}\n\n${fs.readFileSync(path.join(here, 'licences', f), 'utf8').trim()}`);
+for (const [name, want] of Object.entries(EXTENSIONS)) {
+  const rel = `extensions/${ENGINE}/wasm_eh/${name}.duckdb_extension.wasm`;
+  const url = `https://extensions.duckdb.org/${ENGINE}/wasm_eh/${name}.duckdb_extension.wasm`;
+  const res = await fetch(url);
+  if (!res.ok) throw Error(`${url}: HTTP ${res.status}`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (sha256(buf) !== want) throw Error(`${url} has sha256 ${sha256(buf)}, not the pinned ${want}`);
+  fs.mkdirSync(path.dirname(path.join(out, rel)), { recursive: true });
+  fs.writeFileSync(path.join(out, rel), buf);
+  record(rel, url);
+}
+
 // The ESM entry, bundled with apache-arrow and its dependencies.
 const res = await build({
   entryPoints: [path.join(mods, DUCKDB, 'dist/duckdb-browser.mjs')],
@@ -70,8 +96,8 @@ const licences = bundled.map((name) => {
 });
 fs.writeFileSync(path.join(out, 'THIRD_PARTY_LICENSES.txt'),
   'Third-party code in this directory, with each package\'s licence and notice files as published on npm.\n\n' +
-  licences.join('\n\n' + '-'.repeat(72) + '\n\n') + '\n');
-record('THIRD_PARTY_LICENSES.txt', 'licence and notice files of the packages above');
+  [...licences, ...EXTENSION_LICENCES()].join('\n\n' + '-'.repeat(72) + '\n\n') + '\n');
+record('THIRD_PARTY_LICENSES.txt', 'licence and notice files of the packages and extensions above');
 
 const manifest = {
   about: 'DuckDB-Wasm for the SQL console, served from this site. Rebuilt by scripts/vendor-duckdb/build.mjs; checked by web/test/vendor.mjs.',
@@ -87,12 +113,13 @@ const PUBLISHED = 'sha512-IewXTNYEjsZCPE9weUWgtjGxUlMRo7qhX0GF6tq/KjK8bnY+RAl4cy
 if (duck.integrity !== PUBLISHED) throw Error(`lockfile integrity for ${DUCKDB} is ${duck.integrity}, not the published ${PUBLISHED}`);
 
 if (check) {
-  const want = fs.readdirSync(out).sort(), have = fs.existsSync(target) ? fs.readdirSync(target).sort() : [];
+  const list = (d) => fs.existsSync(d) ? fs.readdirSync(d, { recursive: true }).filter((f) => fs.statSync(path.join(d, f)).isFile()).sort() : [];
+  const want = list(out), have = list(target);
   const diff = [...new Set([...want, ...have])].filter((f) => !want.includes(f) || !have.includes(f)
     || sha256(fs.readFileSync(path.join(out, f))) !== sha256(fs.readFileSync(path.join(target, f))));
   fs.rmSync(out, { recursive: true, force: true });
   if (diff.length) { console.error(`web/vendor/duckdb/ differs from a fresh build: ${diff.join(', ')}`); process.exit(1); }
   console.log(`web/vendor/duckdb/ matches a fresh build from ${Object.keys(manifest.tarballs).join(', ')}`);
 } else {
-  console.log(`wrote ${Object.keys(files).length + 1} files to web/vendor/duckdb/ (${bundled.join(', ')})`);
+  console.log(`wrote ${Object.keys(files).length + 1} files to web/vendor/duckdb/ (${bundled.join(', ')}; extensions ${Object.keys(EXTENSIONS).join(', ')})`);
 }

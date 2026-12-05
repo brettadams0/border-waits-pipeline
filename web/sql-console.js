@@ -5,7 +5,7 @@ const VENDOR = new URL('vendor/duckdb/', import.meta.url).href;
 const DUCKDB = VENDOR + 'duckdb-browser.mjs';
 // Only the EH build is shipped: every browser with WebAssembly exception handling (all current ones) runs it.
 const BUNDLES = { eh: { mainModule: VENDOR + 'duckdb-eh.wasm', mainWorker: VENDOR + 'duckdb-browser-eh.worker.js' } };
-const TOTAL_MB = 8.6;   // transfer on click: the gzipped vendor files (7.9 MB as Pages serves them) and the Parquet extension
+const TOTAL_MB = 8.6;   // transfer on click, gzipped as Pages serves it: engine 7.9 MB, Parquet extension 0.7 MB (ICU, 2 MB, loads on a time-zone query)
 const MAX_ROWS = 200;   // rows fetched and shown; the rest of a longer result is never pulled from DuckDB
 const STALL = 45000;    // ms without download progress before the load is given up
 const $ = (id) => document.getElementById(id);
@@ -95,6 +95,8 @@ async function boot(progress) {
       }).then(ok, no);
     });
     conn = await db.connect();
+    // The Parquet and ICU extensions load from vendor/duckdb/extensions/ too, not extensions.duckdb.org.
+    await conn.query(`set custom_extension_repository = '${VENDOR}extensions'`);
   } catch (e) {
     shutdown();
     throw e;

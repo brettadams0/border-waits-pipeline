@@ -1,6 +1,6 @@
 // The SQL console in Chromium, with the real DuckDB-Wasm: node web/test/sql.mjs <data-dir>
-// DuckDB-Wasm itself is served from web/vendor/duckdb/, but its Parquet extension still comes from
-// extensions.duckdb.org, so this needs the network and is kept apart from page.mjs: a failure here can be theirs. The data is local and every fault is injected by interception.
+// DuckDB-Wasm and its Parquet and ICU extensions are served from web/vendor/duckdb/, so this makes no
+// third-party request; it is kept apart from page.mjs because it is slow. The data is local and every fault is injected by interception.
 import fs from 'node:fs'; import path from 'node:path';
 import { serve, launch, out, summary, LIVE, SAVED } from './serve.mjs';
 
@@ -132,12 +132,13 @@ for (const w of [1440, 390]) {
 
   if (w === 1440) {
     const vendor = firstLoad.filter(([u]) => u.includes('/border-waits/vendor/duckdb/')).map(([u]) => new URL(u).pathname.split('/').pop()).sort();
-    out('sql: DuckDB loads from vendor/duckdb/ on this site: the module, its worker and the EH .wasm, once each',
-      JSON.stringify(vendor) === JSON.stringify(['duckdb-browser-eh.worker.js', 'duckdb-browser.mjs', 'duckdb-eh.wasm']), vendor);
+    out('sql: DuckDB loads from vendor/duckdb/ on this site: the module, its worker, the EH .wasm and the Parquet extension, once each',
+      JSON.stringify(vendor) === JSON.stringify(['duckdb-browser-eh.worker.js', 'duckdb-browser.mjs', 'duckdb-eh.wasm', 'parquet.duckdb_extension.wasm']), vendor);
     const origins = [...new Set(p.reqs.filter((u) => /^https?:/.test(u) && !u.includes('127.0.0.1')).map((u) => new URL(u).origin))].sort();
-    out('sql: the only third-party origin is extensions.duckdb.org (Parquet); nothing from a CDN', JSON.stringify(origins) === JSON.stringify(['https://extensions.duckdb.org']), origins);
-    const third = firstLoad.filter(([u]) => !u.startsWith('http://127.0.0.1')), bytes = third.reduce((a, [, n]) => a + n, 0);
-    out('sql: the first load takes under 2 MB from third parties, in at most 2 requests', bytes > 1e5 && bytes < 2e6 && third.length <= 2, { bytes, list: third.map(([u, n]) => `${u} ${n}`) });
+    out('sql: no third-party request at all (no CDN, no extensions.duckdb.org)', origins.length === 0, origins);
+    const icu = p.reqs.filter((u) => u.endsWith('/border-waits/vendor/duckdb/extensions/v1.4.3/wasm_eh/icu.duckdb_extension.wasm'));
+    // at least once: Reset session and a hard Stop start fresh workers, which load it again
+    out('sql: the time-zone questions load the ICU extension from vendor/duckdb/extensions/', icu.length >= 1, icu);
   }
   out(`w${w} sql: no uncaught errors through all of it`, p.errors.length === 0, p.errors);
   await p.context().close();

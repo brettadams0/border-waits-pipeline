@@ -30,15 +30,25 @@
       "bytes": 34242586,
       "from": "@duckdb/duckdb-wasm@1.32.0/dist/duckdb-eh.wasm"
     },
+    "extensions/v1.4.3/wasm_eh/parquet.duckdb_extension.wasm": {
+      "sha256": "22765c8f7dc741cda2b571a66ac7bb355295d7d69a6c37e5315b265672984f55",
+      "bytes": 3045039,
+      "from": "https://extensions.duckdb.org/v1.4.3/wasm_eh/parquet.duckdb_extension.wasm"
+    },
+    "extensions/v1.4.3/wasm_eh/icu.duckdb_extension.wasm": {
+      "sha256": "c152a87bf98d792ad64ef0b7bf2df89ab06ace37f49edd00b378da6163e8b38c",
+      "bytes": 6503786,
+      "from": "https://extensions.duckdb.org/v1.4.3/wasm_eh/icu.duckdb_extension.wasm"
+    },
     "duckdb-browser.mjs": {
       "sha256": "69c7e67b41c57e9092ccf9eb609d94c12f917a41949863a56edeaabfeb4b6c62",
       "bytes": 227413,
       "from": "@duckdb/duckdb-wasm@1.32.0/dist/duckdb-browser.mjs bundled by esbuild 0.28.2 with apache-arrow, flatbuffers, tslib"
     },
     "THIRD_PARTY_LICENSES.txt": {
-      "sha256": "4799721ec1ca800eb61f3a99d1ea35ad59675daac31915a27e7c586a3146c6ef",
-      "bytes": 125997,
-      "from": "licence and notice files of the packages above"
+      "sha256": "22204bd6d6a2cb0e4297652cc5af1dca9c1ebed7c7fb138c0214f90141571663",
+      "bytes": 148329,
+      "from": "licence and notice files of the packages and extensions above"
     }
   }
 }

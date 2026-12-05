@@ -11,7 +11,8 @@ const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'ut
 const sha256 = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const PUBLISHED = { '@duckdb/duckdb-wasm@1.32.0': 'sha512-IewXTNYEjsZCPE9weUWgtjGxUlMRo7qhX0GF6tq/KjK8bnY+RAl4cyUdYUfcdzbyb4b9ZxPC+FOsCcxgaKFWMg==' };
 
-const listed = Object.keys(manifest.files).sort(), present = fs.readdirSync(dir).filter((f) => f !== 'manifest.json').sort();
+const listed = Object.keys(manifest.files).sort();
+const present = fs.readdirSync(dir, { recursive: true }).filter((f) => f !== 'manifest.json' && fs.statSync(path.join(dir, f)).isFile()).sort();
 out('vendor: the directory holds exactly the files in its manifest', JSON.stringify(listed) === JSON.stringify(present), { listed, present });
 const bad = listed.filter((f) => !fs.existsSync(path.join(dir, f)) || sha256(path.join(dir, f)) !== manifest.files[f].sha256
   || fs.statSync(path.join(dir, f)).size !== manifest.files[f].bytes);
@@ -20,12 +21,16 @@ out('vendor: DuckDB-Wasm 1.32.0 came from the tarball published on npm (dist.int
   manifest.duckdb_wasm === '1.32.0' && Object.entries(PUBLISHED).every(([k, v]) => manifest.tarballs[k]?.integrity === v), manifest.tarballs);
 out('vendor: the worker and the .wasm are copied unchanged from that tarball',
   ['duckdb-browser-eh.worker.js', 'duckdb-eh.wasm'].every((f) => manifest.files[f]?.from === `@duckdb/duckdb-wasm@1.32.0/dist/${f}`), manifest.files);
+const EXT = ['parquet', 'icu'].map((n) => `extensions/v1.4.3/wasm_eh/${n}.duckdb_extension.wasm`);
+out('vendor: the Parquet and ICU extensions are DuckDB v1.4.3\'s from extensions.duckdb.org',
+  EXT.every((f) => manifest.files[f]?.from === `https://extensions.duckdb.org/${f.slice('extensions/'.length)}`), EXT.map((f) => manifest.files[f]));
 out('vendor: every file is under GitHub\'s 100 MB limit', listed.every((f) => manifest.files[f].bytes < 100e6));
 
 const sql = fs.readFileSync(path.join(web, 'sql-console.js'), 'utf8');
 const used = [...sql.matchAll(/VENDOR \+ '([^']+)'/g)].map((m) => m[1]).sort();
 out('console: loads DuckDB only from vendor/duckdb/, files that are in the manifest',
   used.length === 3 && used.every((f) => listed.includes(f)) && !/https?:\/\//.test(sql.replace(/^\s*\/\/.*$/gm, '')), used);
+out('console: points DuckDB\'s extension repository at vendor/duckdb/extensions/', /set custom_extension_repository = '\$\{VENDOR\}extensions'/.test(sql));
 out('console: starts its worker from a URL, not a blob: (the CSP has no blob:)', /new Worker\(bundle\.mainWorker\)/.test(sql) && !/createObjectURL|new Blob/.test(sql));
 
 const html = fs.readFileSync(path.join(web, 'index.html'), 'utf8');

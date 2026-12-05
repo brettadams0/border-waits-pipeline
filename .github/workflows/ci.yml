@@ -60,9 +60,8 @@ jobs:
           path: public/data/v1
           retention-days: 3
 
-  # The SQL console with the real DuckDB-Wasm. The engine is served from web/vendor/duckdb/, but its
-  # Parquet extension comes from extensions.duckdb.org, so a failure here can be theirs: it is its own job,
-  # and the offline job above never depends on it.
+  # The SQL console with the real DuckDB-Wasm, served with its extensions from web/vendor/duckdb/. Slow, so
+  # it is its own job. The rebuild check after it needs npm and extensions.duckdb.org.
   sql-console:
     needs: test
     runs-on: ubuntu-24.04
@@ -86,7 +85,8 @@ jobs:
       - name: SQL console tests (network)
         run: NODE_PATH="$(npm root -g)" node web/test/sql.mjs public/data/v1
 
-      # npm ci checks each tarball against package-lock.json; the build must then reproduce web/vendor/duckdb/.
+      # npm ci checks each tarball against package-lock.json and build.mjs each extension against its pinned
+      # sha256; the build must then reproduce web/vendor/duckdb/.
       - name: web/vendor/duckdb/ rebuilds from the pinned npm releases
         run: |
           npm ci --prefix scripts/vendor-duckdb
