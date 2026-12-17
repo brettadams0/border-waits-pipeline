@@ -1,10 +1,10 @@
 {
  "schema_version": 1,
- "generated_at": "2026-12-17T00:57:00Z",
- "run_id": "49945986643-1",
- "run_url": "https://github.com/brettadams0/border-waits-pipeline/actions/runs/49945986643",
+ "generated_at": "2026-12-17T02:48:46Z",
+ "run_id": "49962292995-1",
+ "run_url": "https://github.com/brettadams0/border-waits-pipeline/actions/runs/49962292995",
  "git_sha": "bb4f317f3aa504ae2ea34c4d0a4366085620d0cd",
- "data_sha": "5b636d6cc6764f66730869437e7f95df7265fada",
+ "data_sha": "fe93283431839ef5aa9d6ba8c0e803f665c1f729",
  "collecting_since": "2026-10-27 19:05:08+00:00",
  "duckdb_version": "1.4.3",
  "dbt_version": "1.12.6",
@@ -16,34 +16,34 @@
    "bytes": 4278
   },
   "fct_wait_readings": {
-   "url": "fct_wait_readings.f1566642.parquet",
-   "sha256": "f156664269bced0a7a8595a6b23312f6849fd8a394589d35927117fabaa39816",
-   "rows": 27365,
-   "bytes": 360916
+   "url": "fct_wait_readings.846067da.parquet",
+   "sha256": "846067da8878433d9a4c844a68dc0f1c31335ab71f7f1ea0583279159ca1dba8",
+   "rows": 27471,
+   "bytes": 360390
   },
   "fct_wait_readings_recent": {
-   "url": "fct_wait_readings_recent.9dc38452.parquet",
-   "sha256": "9dc38452889747725e14032a1a5b3e6d88d99c8daf4cc1108d6148000d791a93",
-   "rows": 13556,
-   "bytes": 174197
+   "url": "fct_wait_readings_recent.6ed697b6.parquet",
+   "sha256": "6ed697b659cce0bfb6a5f7348bcc0ec9723a67871e0e9ea5d3bc5450e9347ece",
+   "rows": 13581,
+   "bytes": 174921
   },
   "latest_readings": {
-   "url": "latest_readings.16a0d2d6.parquet",
-   "sha256": "16a0d2d6b6676951d882c4d4c2f3f13aab4322eb50f27c6262fa160ddd1225a2",
+   "url": "latest_readings.e5ec8ece.parquet",
+   "sha256": "e5ec8ece72c8bbea7a2d511a1b04fbaef8340fe50c61bbd0aa6ed1d7bf686436",
    "rows": 120,
-   "bytes": 3578
+   "bytes": 3550
   },
   "agg_wait_by_hour": {
-   "url": "agg_wait_by_hour.8b2dfd31.parquet",
-   "sha256": "8b2dfd3114d025d6da00a0305e0a5d9b67ae5a7079ef91287419730ef2fe0094",
-   "rows": 2764,
-   "bytes": 10071
+   "url": "agg_wait_by_hour.dc461f1f.parquet",
+   "sha256": "dc461f1f31659b82af15ad15c548275dd70690e001a4c26419e02dd2d4b0ca7b",
+   "rows": 2762,
+   "bytes": 10111
   },
   "agg_wait_by_weekday_hour": {
-   "url": "agg_wait_by_weekday_hour.51772151.parquet",
-   "sha256": "517721519b2af57c7a2cdc814f448bb11eef0df7d1295a7e85903f2d4d690ee8",
-   "rows": 14497,
-   "bytes": 26331
+   "url": "agg_wait_by_weekday_hour.5e3fabf8.parquet",
+   "sha256": "5e3fabf8f534301aaa364506627023e68152feb38987d86373c1075e686d4f8c",
+   "rows": 14512,
+   "bytes": 26033
   },
   "fct_service_standard_monthly": {
    "url": "fct_service_standard_monthly.fbda04b3.parquet",
@@ -76,10 +76,10 @@
    "bytes": 860
   },
   "summary": {
-   "url": "summary.49945986643-1.json",
-   "sha256": "30107769095fe03f4c5ba293c4f6ef9e56270d81eb83450009f4c9a8b76f18bf",
+   "url": "summary.49962292995-1.json",
+   "sha256": "da60614c4f470f60c465f789804d1ae421d2f348cbe5a42cf5971ccd25851d5f",
    "rows": null,
-   "bytes": 51488
+   "bytes": 51504
   }
  },
  "sources": {
@@ -88,17 +88,17 @@
    "licence": "Open Government Licence \u2013 Canada",
    "licence_url": "https://open.canada.ca/en/open-government-licence-canada",
    "attribution": "Contains information licensed under the Open Government Licence \u2013 Canada.",
-   "last_fetched_at": "2026-12-17 00:56:43+00:00",
-   "newest_source_updated_at": "2026-12-17 01:40:00+00:00",
-   "lag_minutes": 41,
+   "last_fetched_at": "2026-12-17 02:48:29+00:00",
+   "newest_source_updated_at": "2026-12-17 03:20:00+00:00",
+   "lag_minutes": 33,
    "freshness": "pass",
    "last_run": {
     "crossings": 29,
     "rows": 58,
     "timed_rows": 58,
-    "stamped_ahead": 12,
-    "median_age_minutes": 41,
-    "oldest_age_minutes": 2394,
+    "stamped_ahead": 10,
+    "median_age_minutes": 33,
+    "oldest_age_minutes": 2506,
     "older_than_2h": 2
    }
   },
@@ -107,17 +107,17 @@
    "licence": "Public domain (U.S. government work)",
    "licence_url": "https://www.cbp.gov/site-policy-notices/copyright",
    "attribution": "Source: U.S. Customs and Border Protection",
-   "last_fetched_at": "2026-12-17 00:56:43+00:00",
-   "newest_source_updated_at": "2026-12-17 02:00:00+00:00",
-   "lag_minutes": 56,
+   "last_fetched_at": "2026-12-17 02:48:29+00:00",
+   "newest_source_updated_at": "2026-12-17 04:00:00+00:00",
+   "lag_minutes": 11,
    "freshness": "pass",
    "last_run": {
     "crossings": 30,
     "rows": 60,
     "timed_rows": 50,
-    "stamped_ahead": 13,
-    "median_age_minutes": 56,
-    "oldest_age_minutes": 356,
+    "stamped_ahead": 17,
+    "median_age_minutes": 11,
+    "oldest_age_minutes": 408,
     "older_than_2h": 4
    }
   },
@@ -130,8 +130,8 @@
  },
  "cadence": {
   "runs_24h": 6,
-  "runs_7d": 22,
-  "median_gap_minutes_7d": 387,
+  "runs_7d": 23,
+  "median_gap_minutes_7d": 384,
   "max_gap_minutes_7d": 1092,
   "recent_runs": [
    "2026-12-10T06:52:26Z",
@@ -155,7 +155,8 @@
    "2026-12-16T12:53:15Z",
    "2026-12-16T18:56:10Z",
    "2026-12-16T21:56:37Z",
-   "2026-12-17T00:56:43Z"
+   "2026-12-17T00:56:43Z",
+   "2026-12-17T02:48:29Z"
   ]
  },
  "tests": {
@@ -194,28 +195,28 @@
  },
  "quality": {
   "excluded": [],
-  "fetch_timed_readings": 3566,
+  "fetch_timed_readings": 3576,
   "revised_readings": 3
  },
  "cost": {
-  "run_seconds": 18.0,
-  "snapshot_bytes_added": 10807,
-  "data_branch_bytes": 4283013
+  "run_seconds": 17.0,
+  "snapshot_bytes_added": 10776,
+  "data_branch_bytes": 4289735
  },
  "rebuild_check": {
   "model": "agg_wait_by_hour",
   "sql": "sql/agg_wait_by_hour.cc1ca31c.sql",
-  "input": "fct_wait_readings_recent.9dc38452.parquet",
+  "input": "fct_wait_readings_recent.6ed697b6.parquet",
   "check_sql": "with t as (\n{sql}\n) select count(*) as n, sum(t.n) as sum, md5(string_agg(t::varchar, '|' order by t::varchar)) as md5 from t",
   "expected": {
-   "n": 2764,
-   "sum": 11508,
-   "md5": "9b981dfff73c801c13bdae92a6cba67c"
+   "n": 2762,
+   "sum": 11522,
+   "md5": "26b97cf86453b59fea7b5e3bd6b8a2a4"
   }
  },
  "retention": {
   "hours": 6,
   "max_generations": 12,
-  "generations": 2
+  "generations": 3
  }
 }

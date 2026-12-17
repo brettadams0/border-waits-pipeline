@@ -1,5 +1,23 @@
 [
  {
+  "run_id": "49962292995-1",
+  "generated_at": "2026-12-17T02:48:46Z",
+  "files": [
+   "agg_wait_by_hour.dc461f1f.parquet",
+   "agg_wait_by_weekday_hour.5e3fabf8.parquet",
+   "dim_crossing.ee85a427.parquet",
+   "fct_service_standard_monthly.fbda04b3.parquet",
+   "fct_wait_readings.846067da.parquet",
+   "fct_wait_readings_recent.6ed697b6.parquet",
+   "latest_readings.e5ec8ece.parquet",
+   "sql/agg_wait_by_hour.cc1ca31c.sql",
+   "sql/agg_wait_by_weekday_hour.3bca5629.sql",
+   "sql/fct_service_standard_monthly.ec1d0646.sql",
+   "stg_cbsa_land_monthly.262b067e.parquet",
+   "summary.49962292995-1.json"
+  ]
+ },
+ {
   "run_id": "49945986643-1",
   "generated_at": "2026-12-17T00:57:00Z",
   "files": [
