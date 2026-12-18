@@ -1,10 +1,10 @@
 {
  "schema_version": 1,
- "generated_at": "2026-12-18T21:57:39Z",
- "run_id": "50396706697-1",
- "run_url": "https://github.com/brettadams0/border-waits-pipeline/actions/runs/50396706697",
+ "generated_at": "2026-12-18T23:04:57Z",
+ "run_id": "50407069390-1",
+ "run_url": "https://github.com/brettadams0/border-waits-pipeline/actions/runs/50407069390",
  "git_sha": "bb4f317f3aa504ae2ea34c4d0a4366085620d0cd",
- "data_sha": "2735f74c60fe2a481b2ef8ad6291ba1392ec68f4",
+ "data_sha": "12799a19f80029936ff96fbf471d6f71b47bf248",
  "collecting_since": "2026-10-27 19:05:08+00:00",
  "duckdb_version": "1.4.3",
  "dbt_version": "1.12.6",
@@ -16,34 +16,34 @@
    "bytes": 4278
   },
   "fct_wait_readings": {
-   "url": "fct_wait_readings.f1a6c1d6.parquet",
-   "sha256": "f1a6c1d699fceb6f0dd444e9f5e2469df474d52db9280cdb53791f47e54135c3",
-   "rows": 28925,
-   "bytes": 383177
+   "url": "fct_wait_readings.e9ff5291.parquet",
+   "sha256": "e9ff5291b54d4987c68e24f42bb578cd4f399818765e7cb73fbcd064e881770a",
+   "rows": 29006,
+   "bytes": 384735
   },
   "fct_wait_readings_recent": {
-   "url": "fct_wait_readings_recent.ce75aa69.parquet",
-   "sha256": "ce75aa69a5eb5892a87988140beb258a05ffe4db93ed90757797e4bb13305153",
-   "rows": 14010,
-   "bytes": 180365
+   "url": "fct_wait_readings_recent.bfa0323b.parquet",
+   "sha256": "bfa0323b7c1f4ac40d88d6799394d75c9b1608b93c64500f709365050883d06d",
+   "rows": 14089,
+   "bytes": 180845
   },
   "latest_readings": {
-   "url": "latest_readings.5171f6ce.parquet",
-   "sha256": "5171f6ce658e759d522b36054cee7bf90264ad352532673b20b08c9c30991e18",
+   "url": "latest_readings.1bc1e05d.parquet",
+   "sha256": "1bc1e05d4e217c5617601c578cf471c11a0ab96717fe7f9ffbb3f61f4bd407cc",
    "rows": 120,
-   "bytes": 3660
+   "bytes": 3550
   },
   "agg_wait_by_hour": {
-   "url": "agg_wait_by_hour.e5a435cc.parquet",
-   "sha256": "e5a435cc241d3f770f3a0de755b490cdb6ba22e4278ddebfdbda947501e35397",
+   "url": "agg_wait_by_hour.96309e0a.parquet",
+   "sha256": "96309e0a69999afefd7f5f424b4abcaaa27ddf26fc605faa19b6ac67e40aecb1",
    "rows": 2776,
-   "bytes": 9911
+   "bytes": 9919
   },
   "agg_wait_by_weekday_hour": {
-   "url": "agg_wait_by_weekday_hour.94c81921.parquet",
-   "sha256": "94c81921b1dd3526369769134c9fa8ce3abdbebb737f4923452ee3e35eae72a5",
-   "rows": 14917,
-   "bytes": 26465
+   "url": "agg_wait_by_weekday_hour.e4d80493.parquet",
+   "sha256": "e4d80493557f031646ee996f289e1ee3e1565552731c786d38dbd33224ddd649",
+   "rows": 14919,
+   "bytes": 26387
   },
   "fct_service_standard_monthly": {
    "url": "fct_service_standard_monthly.fbda04b3.parquet",
@@ -76,10 +76,10 @@
    "bytes": 860
   },
   "summary": {
-   "url": "summary.50396706697-1.json",
-   "sha256": "d391da15103af1013b3060c6d8fad93ad6d9822fa2986953463169cbabc15ffb",
+   "url": "summary.50407069390-1.json",
+   "sha256": "097b4b3a25cd2539ba369817e19600988b4cbf89c6e15c6013dc10c1079bda2e",
    "rows": null,
-   "bytes": 51517
+   "bytes": 51506
   }
  },
  "sources": {
@@ -88,18 +88,18 @@
    "licence": "Open Government Licence \u2013 Canada",
    "licence_url": "https://open.canada.ca/en/open-government-licence-canada",
    "attribution": "Contains information licensed under the Open Government Licence \u2013 Canada.",
-   "last_fetched_at": "2026-12-18 21:57:22+00:00",
-   "newest_source_updated_at": "2026-12-18 22:40:00+00:00",
-   "lag_minutes": 42,
+   "last_fetched_at": "2026-12-18 23:04:40+00:00",
+   "newest_source_updated_at": "2026-12-18 23:40:00+00:00",
+   "lag_minutes": 49,
    "freshness": "pass",
    "last_run": {
     "crossings": 29,
     "rows": 58,
     "timed_rows": 58,
-    "stamped_ahead": 6,
-    "median_age_minutes": 42,
-    "oldest_age_minutes": 144,
-    "older_than_2h": 4
+    "stamped_ahead": 14,
+    "median_age_minutes": 49,
+    "oldest_age_minutes": 196,
+    "older_than_2h": 2
    }
   },
   "cbp": {
@@ -107,18 +107,18 @@
    "licence": "Public domain (U.S. government work)",
    "licence_url": "https://www.cbp.gov/site-policy-notices/copyright",
    "attribution": "Source: U.S. Customs and Border Protection",
-   "last_fetched_at": "2026-12-18 21:57:22+00:00",
+   "last_fetched_at": "2026-12-18 23:04:40+00:00",
    "newest_source_updated_at": "2026-12-19 04:00:00+00:00",
-   "lag_minutes": 57,
+   "lag_minutes": 64,
    "freshness": "pass",
    "last_run": {
     "crossings": 30,
     "rows": 60,
-    "timed_rows": 50,
-    "stamped_ahead": 10,
-    "median_age_minutes": 57,
-    "oldest_age_minutes": 657,
-    "older_than_2h": 11
+    "timed_rows": 49,
+    "stamped_ahead": 6,
+    "median_age_minutes": 64,
+    "oldest_age_minutes": 724,
+    "older_than_2h": 15
    }
   },
   "cbsa_history": {
@@ -129,9 +129,9 @@
   }
  },
  "cadence": {
-  "runs_24h": 8,
-  "runs_7d": 31,
-  "median_gap_minutes_7d": 227,
+  "runs_24h": 9,
+  "runs_7d": 32,
+  "median_gap_minutes_7d": 225,
   "max_gap_minutes_7d": 1092,
   "recent_runs": [
    "2026-12-12T07:43:20Z",
@@ -164,7 +164,8 @@
    "2026-12-18T14:23:55Z",
    "2026-12-18T18:06:29Z",
    "2026-12-18T19:15:42Z",
-   "2026-12-18T21:57:22Z"
+   "2026-12-18T21:57:22Z",
+   "2026-12-18T23:04:40Z"
   ]
  },
  "tests": {
@@ -203,28 +204,28 @@
  },
  "quality": {
   "excluded": [],
-  "fetch_timed_readings": 3742,
+  "fetch_timed_readings": 3753,
   "revised_readings": 3
  },
  "cost": {
   "run_seconds": 17.0,
-  "snapshot_bytes_added": 10845,
-  "data_branch_bytes": 5152764
+  "snapshot_bytes_added": 10879,
+  "data_branch_bytes": 5165243
  },
  "rebuild_check": {
   "model": "agg_wait_by_hour",
   "sql": "sql/agg_wait_by_hour.cc1ca31c.sql",
-  "input": "fct_wait_readings_recent.ce75aa69.parquet",
+  "input": "fct_wait_readings_recent.bfa0323b.parquet",
   "check_sql": "with t as (\n{sql}\n) select count(*) as n, sum(t.n) as sum, md5(string_agg(t::varchar, '|' order by t::varchar)) as md5 from t",
   "expected": {
    "n": 2776,
-   "sum": 11908,
-   "md5": "b43c850e270bf4ddda037a4de160eaf5"
+   "sum": 11973,
+   "md5": "61e7f2e5d81ef013a1dfe2a7df9e27da"
   }
  },
  "retention": {
   "hours": 6,
   "max_generations": 12,
-  "generations": 3
+  "generations": 4
  }
 }
