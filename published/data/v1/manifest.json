@@ -1,10 +1,10 @@
 {
  "schema_version": 1,
- "generated_at": "2026-12-19T21:15:21Z",
- "run_id": "50540560041-1",
- "run_url": "https://github.com/brettadams0/border-waits-pipeline/actions/runs/50540560041",
+ "generated_at": "2026-12-19T22:32:29Z",
+ "run_id": "50548271674-1",
+ "run_url": "https://github.com/brettadams0/border-waits-pipeline/actions/runs/50548271674",
  "git_sha": "bb4f317f3aa504ae2ea34c4d0a4366085620d0cd",
- "data_sha": "12518b31a71aec2a1d1d858c58eff6582098895d",
+ "data_sha": "a2214fdb24c6e0a188b597aabf5e63eaa331cc2b",
  "collecting_since": "2026-10-27 19:05:08+00:00",
  "duckdb_version": "1.4.3",
  "dbt_version": "1.12.6",
@@ -16,34 +16,34 @@
    "bytes": 4278
   },
   "fct_wait_readings": {
-   "url": "fct_wait_readings.58182c15.parquet",
-   "sha256": "58182c15e9e68cfb02060975c7028aee6fddd19ae0836b567a4df2133f79442a",
-   "rows": 29949,
-   "bytes": 395179
+   "url": "fct_wait_readings.271c0173.parquet",
+   "sha256": "271c0173152985cfb4b0287346f02801a3b7604420ab241c5bc3b81c1387afbd",
+   "rows": 30048,
+   "bytes": 388803
   },
   "fct_wait_readings_recent": {
-   "url": "fct_wait_readings_recent.c41f03b6.parquet",
-   "sha256": "c41f03b612f81042d8ca1167d7d9b86fd3e07620ba59de8590d01a0a440ef61a",
-   "rows": 14459,
-   "bytes": 186305
+   "url": "fct_wait_readings_recent.8ad6b22b.parquet",
+   "sha256": "8ad6b22b98fd6624a53d6c6d0bac1a1ac647d69efd70502a767131b9db50276b",
+   "rows": 14497,
+   "bytes": 187655
   },
   "latest_readings": {
-   "url": "latest_readings.b8203154.parquet",
-   "sha256": "b82031546832416cf1006469ddc34ffb8487c8eac6e60721a16fdc55eb5d2aa4",
+   "url": "latest_readings.954a4e56.parquet",
+   "sha256": "954a4e560d3f2da80c6d134877c047cd5eea6fb5406e1aba682269ba39e47c0a",
    "rows": 120,
-   "bytes": 3592
+   "bytes": 3625
   },
   "agg_wait_by_hour": {
-   "url": "agg_wait_by_hour.717f995d.parquet",
-   "sha256": "717f995d211bb27d81caccfbd98a67b5141b3bb2b90aff6d2c1cad22e37e337f",
-   "rows": 2790,
-   "bytes": 9767
+   "url": "agg_wait_by_hour.8a303a5c.parquet",
+   "sha256": "8a303a5c960e1b4fe8176deecf62144ee135d31c8c36b2938fed59c3c2d6be71",
+   "rows": 2792,
+   "bytes": 9730
   },
   "agg_wait_by_weekday_hour": {
-   "url": "agg_wait_by_weekday_hour.66e1b237.parquet",
-   "sha256": "66e1b23717a10fcd8fd80dcbcfdac433761c7319b1c67e5a6894170029b33d3b",
-   "rows": 15129,
-   "bytes": 25895
+   "url": "agg_wait_by_weekday_hour.9ac5c825.parquet",
+   "sha256": "9ac5c8256298e6b7571105803d2df0e2980ea27c2d5bc8477eb49bdba99c8baa",
+   "rows": 15132,
+   "bytes": 25810
   },
   "fct_service_standard_monthly": {
    "url": "fct_service_standard_monthly.fbda04b3.parquet",
@@ -76,10 +76,10 @@
    "bytes": 860
   },
   "summary": {
-   "url": "summary.50540560041-1.json",
-   "sha256": "c1f3f9ef6d5c7320e3971d1ccf2916116d1c2a4ea1faf58235a2f0fdde38592f",
+   "url": "summary.50548271674-1.json",
+   "sha256": "442f67a5de59016f3d7911249fe5e62f0f737109cc67e918cd1f101997b31746",
    "rows": null,
-   "bytes": 52848
+   "bytes": 52881
   }
  },
  "sources": {
@@ -88,18 +88,18 @@
    "licence": "Open Government Licence \u2013 Canada",
    "licence_url": "https://open.canada.ca/en/open-government-licence-canada",
    "attribution": "Contains information licensed under the Open Government Licence \u2013 Canada.",
-   "last_fetched_at": "2026-12-19 21:15:06+00:00",
-   "newest_source_updated_at": "2026-12-19 22:02:00+00:00",
-   "lag_minutes": 52,
+   "last_fetched_at": "2026-12-19 22:32:12+00:00",
+   "newest_source_updated_at": "2026-12-19 23:20:00+00:00",
+   "lag_minutes": 17,
    "freshness": "pass",
    "last_run": {
     "crossings": 30,
     "rows": 60,
     "timed_rows": 60,
     "stamped_ahead": 12,
-    "median_age_minutes": 52,
-    "oldest_age_minutes": 255,
-    "older_than_2h": 2
+    "median_age_minutes": 17,
+    "oldest_age_minutes": 332,
+    "older_than_2h": 6
    }
   },
   "cbp": {
@@ -107,18 +107,18 @@
    "licence": "Public domain (U.S. government work)",
    "licence_url": "https://www.cbp.gov/site-policy-notices/copyright",
    "attribution": "Source: U.S. Customs and Border Protection",
-   "last_fetched_at": "2026-12-19 21:15:06+00:00",
+   "last_fetched_at": "2026-12-19 22:32:12+00:00",
    "newest_source_updated_at": "2026-12-20 04:00:00+00:00",
-   "lag_minutes": 15,
+   "lag_minutes": 32,
    "freshness": "pass",
    "last_run": {
     "crossings": 30,
     "rows": 60,
-    "timed_rows": 50,
+    "timed_rows": 49,
     "stamped_ahead": 8,
-    "median_age_minutes": 15,
-    "oldest_age_minutes": 555,
-    "older_than_2h": 5
+    "median_age_minutes": 32,
+    "oldest_age_minutes": 632,
+    "older_than_2h": 9
    }
   },
   "cbsa_history": {
@@ -130,8 +130,8 @@
  },
  "cadence": {
   "runs_24h": 11,
-  "runs_7d": 39,
-  "median_gap_minutes_7d": 193,
+  "runs_7d": 40,
+  "median_gap_minutes_7d": 186,
   "max_gap_minutes_7d": 1092,
   "recent_runs": [
    "2026-12-13T00:05:41Z",
@@ -172,7 +172,8 @@
    "2026-12-19T14:38:34Z",
    "2026-12-19T17:38:20Z",
    "2026-12-19T18:49:03Z",
-   "2026-12-19T21:15:06Z"
+   "2026-12-19T21:15:06Z",
+   "2026-12-19T22:32:12Z"
   ]
  },
  "tests": {
@@ -211,28 +212,28 @@
  },
  "quality": {
   "excluded": [],
-  "fetch_timed_readings": 3885,
+  "fetch_timed_readings": 3896,
   "revised_readings": 3
  },
  "cost": {
-  "run_seconds": 15.0,
-  "snapshot_bytes_added": 10867,
-  "data_branch_bytes": 5970238
+  "run_seconds": 18.0,
+  "snapshot_bytes_added": 10924,
+  "data_branch_bytes": 5323080
  },
  "rebuild_check": {
   "model": "agg_wait_by_hour",
   "sql": "sql/agg_wait_by_hour.cc1ca31c.sql",
-  "input": "fct_wait_readings_recent.c41f03b6.parquet",
+  "input": "fct_wait_readings_recent.8ad6b22b.parquet",
   "check_sql": "with t as (\n{sql}\n) select count(*) as n, sum(t.n) as sum, md5(string_agg(t::varchar, '|' order by t::varchar)) as md5 from t",
   "expected": {
-   "n": 2790,
-   "sum": 12257,
-   "md5": "52e29fa6812e7e78bc4014e1f4b955bf"
+   "n": 2792,
+   "sum": 12293,
+   "md5": "db0c56805c779df6049529ec63d73bfe"
   }
  },
  "retention": {
   "hours": 6,
   "max_generations": 12,
-  "generations": 3
+  "generations": 4
  }
 }
