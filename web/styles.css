@@ -290,7 +290,16 @@ section.pick { margin-top: 12px; }
 .card.win .tag:first-of-type { color: var(--good-text); }
 .card .when, .card .com { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-xs); }
 .about { max-width: 860px; }
+#pick-extra:empty { display: none; }
 @media (max-width: 520px) {
+  /* the question, the verdict and every card fit a 390 x 844 phone's first screen */
+  .intro { padding-top: 16px; }
+  section.pick { margin-top: 8px; padding: 12px; }
+  .pick-controls { gap: 8px; }
+  .seg span { min-height: 36px; padding: 0 12px; }
+  .verdict { margin-top: 10px; }
+  .cards { gap: 6px; margin-top: 10px; }
+  .card { padding: 8px 10px; }
   .cards { grid-template-columns: 1fr; }
   .card { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; }
   .card h3 { grid-column: 1; align-self: center; }
