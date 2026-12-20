@@ -304,11 +304,13 @@ section.pick { margin-top: 12px; }
   .card .when, .card .com { margin-top: 0; }
   .cards { grid-template-columns: 1fr; }
   .card { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; }
-  .card h3 { grid-column: 1; align-self: center; }
-  /* the value and its tags stack in a narrow right column, so a long name like Queenston-Lewiston Bridge keeps one line */
-  .card .v { grid-column: 2; grid-row: 1 / span 3; flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px; align-self: center; }
+  /* the name takes the whole first row, so a long one like Queenston-Lewiston Bridge keeps one line;
+     the value and its tags stack at the right of the two lines below it */
+  .card h3 { grid-column: 1 / -1; }
+  .card .v { grid-column: 2; grid-row: 2 / span 2; flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px; align-self: center; }
   .card .tags { flex-direction: column; align-items: flex-end; }
-  .card .when, .card .com { grid-column: 1; }
+  .card .when { grid-column: 1; grid-row: 2; }
+  .card .com { grid-column: 1; grid-row: 3; }
   .card .v b { font-size: var(--fs-lg); }
 }
 
