@@ -61,7 +61,7 @@ each region's latest rows in `summary.compare`.
   more than one crossing in the region has no fresh estimate (closed, pending, missing, or updated over 3
   hours ago). Equal values are a tie, and every tied crossing is named.
 - **Niagara**: Peace, Rainbow and Queenston-Lewiston were added after their coverage was checked in the
-  published data from Nov 21 to Dec 20, 2026: each had an estimate in both directions on all 29 dates, like
+  published data from Nov 21 to Dec 19, 2026, Eastern time (Nov 22 to Dec 20 UTC): each had an estimate in both directions on all 29 dates, like
   the Windsor–Detroit crossings. Whirlpool is left out: CBSA doesn't list it (it is NEXUS-only), and CBP
   published no estimate for it in that window (135 of 135 updates were "Update Pending" or n/a).
 - **Three ages**: the page keeps apart the agency's update time for each reading, the time of the last

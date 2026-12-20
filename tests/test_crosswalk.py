@@ -31,7 +31,7 @@ def test_ids_and_featured():
 
 def test_regions_are_the_compared_crossings():
     """The page compares crossings within a region. Niagara was added after its coverage was checked in the
-    published data (Nov 21 to Dec 20, 2026): Peace, Rainbow and Queenston-Lewiston had an estimate in both
+    published data (Nov 21 to Dec 19, 2026, Eastern time): Peace, Rainbow and Queenston-Lewiston had an estimate in both
     directions on every date, like the three Windsor-Detroit crossings. Whirlpool is left out: CBSA doesn't list
     it, and CBP published no estimate for it (135 of 135 updates were pending or n/a)."""
     regions = {}
