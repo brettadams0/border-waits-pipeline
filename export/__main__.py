@@ -56,6 +56,9 @@ WARNING_TEXT = {
     "unmatched_crossings": "crossing names with no row in the crosswalk",
 }
 FEATURED = "(select crossing_id from main.dim_crossing where featured)"
+# The page's comparison: crossings that serve the same trip, so their estimates can be compared. Featured
+# crossings are a region too; their latest rows are already in summary.latest, so only the others are added.
+REGIONS = {"windsor_detroit": "Windsor–Detroit", "niagara": "Niagara"}
 
 
 def sha256(path):
@@ -228,6 +231,14 @@ def write_export(con, a, out, featured_only=False):
             source_updated_at::varchar as source_updated_at, observed_at::varchar as observed_at
             from main.latest_readings where crossing_id in {FEATURED} order by crossing_id, direction, lane"""),
         "by_hour": rows(f"select * from main.agg_wait_by_hour where crossing_id in {FEATURED} order by all"),
+        "compare": {
+            "regions": [{"id": k, "name": name, "crossings": rows(f"""select crossing_id, display_name from main.dim_crossing
+                         where region = '{k}' order by crossing_id""")} for k, name in REGIONS.items()],
+            "latest": rows(f"""select crossing_id, direction, lane, source, status_raw, delay_min, is_open,
+                source_updated_at::varchar as source_updated_at, observed_at::varchar as observed_at
+                from main.latest_readings where crossing_id in (select crossing_id from main.dim_crossing where region <> '')
+                and crossing_id not in {FEATURED} order by crossing_id, direction, lane"""),
+        },
         "chart": {"window_days": days, "window_end": None if window_end is None else str(window_end),
                   "window_start": None if window_end is None else str(window_end - timedelta(days=days)),
                   "days_with_readings": days_collected, **CHART},

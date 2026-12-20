@@ -5,6 +5,9 @@
 // Every fault is injected by intercepting the page's own requests; nothing real is broken and the
 // clock is the test's. The SQL console needs DuckDB-Wasm from the network: see sql.mjs.
 import fs from 'node:fs'; import path from 'node:path';
+// Screenshots for review (CI uploads them): SHOTS names the folder.
+const SHOTS = process.env.SHOTS || ''; if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const shot = (p, name, opts = {}) => SHOTS ? p.screenshot({ path: path.join(SHOTS, `${name}.png`), ...opts }) : null;
 import { serve, launch, out, summary, LIVE, SAVED, json, stamp } from './serve.mjs';
 
 const dataDir = path.resolve(process.argv[2]);
@@ -17,7 +20,7 @@ const srv = serve(dataDir);
 const b = await launch();
 
 // Opens the page with the test's clock and any intercepted requests; collects errors and requests.
-async function open(width, { routes = {}, now = T0, height = 844, reducedMotion } = {}) {
+async function open(width, { routes = {}, now = T0, height = 844, reducedMotion, query = '' } = {}) {
   const ctx = await b.newContext({ viewport: { width, height }, reducedMotion });
   const p = await ctx.newPage();
   p.errors = []; p.reqs = [];
@@ -26,7 +29,7 @@ async function open(width, { routes = {}, now = T0, height = 844, reducedMotion 
   p.on('request', (r) => p.reqs.push(r.url()));
   await p.clock.install({ time: new Date(now) });
   for (const [glob, handler] of Object.entries(routes)) await p.route(glob, handler);
-  await p.goto(srv.url, { waitUntil: 'domcontentloaded' });
+  await p.goto(srv.url + query, { waitUntil: 'domcontentloaded' });
   p.settle = () => p.waitForFunction(() => document.getElementById('now').getAttribute('aria-busy') === 'false', null, { timeout: 15000 });
   p.state = () => p.evaluate(() => ({
     note: document.getElementById('data-note').textContent, badge: document.getElementById('live-badge').textContent,
@@ -316,6 +319,102 @@ for (const w of [320, 390, 768, 1440]) {
     first[0] === '7:00 · median 31 min · p90 43 min · 15 days (the longest median). Hover or tap the chart for other hours.' && first[1] === '7'
     && tapped[0] === '8:00 · median 12 min · 4 days.' && tapped[1] === '8' && gap[1] === '8' && home[0] === '6:00 · median 8 min · p90 20 min · 15 days.' && right[1] === '7' && kept[1] === '7' && p.errors.length === 0,
     { first, tapped, gap, home, right, kept, errors: p.errors });
+  await p.context().close();
+}
+
+// ---------- C01: which crossing has the lowest reported wait? (the first screen) ----------
+{
+  // every compared row, featured and not, made fresh and set by crossing index within a region
+  const regionIds = (s, id) => (s.compare.regions.find((g) => g.id === id) || { crossings: [] }).crossings.map((c) => c.crossing_id);
+  const rowsOf = (s) => [...s.latest, ...(s.compare?.latest || [])];
+  const fresh = (m, s) => {
+    m.generated_at = new Date(T0 - 10 * MIN).toISOString();
+    for (const r of rowsOf(s)) Object.assign(r, { delay_min: 15, is_open: true, status_raw: 'x', observed_at: stamp(T0 - 10 * MIN), source_updated_at: stamp(T0 - 30 * MIN) });
+  };
+  const setOf = (s, id, i, dir, v, lane) => rowsOf(s).filter((r) => r.crossing_id === regionIds(s, id)[i] && r.direction === dir && (!lane || r.lane === lane)).forEach((r) => Object.assign(r, v));
+  const read = (p) => p.evaluate(() => ({
+    verdict: document.getElementById('pick-verdict').textContent, extra: document.getElementById('pick-extra').textContent,
+    fresh: document.getElementById('pick-fresh').textContent, url: location.search,
+    to: document.querySelector('#pick input[name=to]:checked')?.value, region: document.querySelector('#pick input[name=region]:checked')?.value,
+    regions: [...document.querySelectorAll('#pick input[name=region]')].map((i) => i.value),
+    cards: [...document.querySelectorAll('#pick-cards .card')].map((c) => ({ name: c.querySelector('h3').textContent, v: c.querySelector('.v b').textContent,
+      tags: [...c.querySelectorAll('.tag')].map((t) => t.textContent), when: c.querySelector('.when').textContent, win: c.classList.contains('win') })),
+    bottom: Math.max(...[...document.querySelectorAll('#pick-cards .card, #pick-verdict')].map((e) => e.getBoundingClientRect().bottom)),
+    sw: document.documentElement.scrollWidth }));
+  const names = summary0.compare.regions[0].crossings.map((c) => c.display_name);
+
+  // the export carries both regions; the first screen at 390 x 844 shows the question, the verdict and every card
+  let p = await open(390);
+  await p.settle();
+  let r = await read(p);
+  out('pick: the export compares two regions, Windsor–Detroit and Niagara, opening on Windsor–Detroit, to Canada',
+    r.regions.join() === 'windsor_detroit,niagara' && r.region === 'windsor_detroit' && r.to === 'to_canada' && r.cards.length === 3 && p.errors.length === 0, { r, errors: p.errors });
+  out('pick: at 390 x 844 the verdict and all three cards are on the first screen, and nothing is wider than the phone', r.bottom <= 844 && r.sw === 390, r);
+  out('pick: the three ages are kept apart, with the measured cadence', /Agency updates: .+ ago · Last collection: .+ ago · Export published: .+ ago/.test(r.fresh) && /Collected \d+ times in the last 7 days, typically .+ apart; the longest gap was .+\./.test(r.fresh), r.fresh);
+  await shot(p, 'pick-390-to-canada');
+  // keyboard: the checked direction takes focus with Tab, an arrow key moves the choice, and the ring shows
+  await p.focus('#pick input[name=to]:checked'); await p.keyboard.press('ArrowRight');
+  r = await read(p);
+  const ring = await p.evaluate(() => getComputedStyle(document.querySelector('#pick input[name=to]:checked + span')).outlineStyle);
+  out('pick: an arrow key switches to "To the US", the address keeps the choice, and the focus ring is visible', r.to === 'to_us' && /to=to_us/.test(r.url) && r.cards.every((c) => /U\.S\. CBP/.test(c.when)) && ring !== 'none', { r, ring });
+  await p.check('#pick input[value=niagara]');
+  r = await read(p);
+  out('pick: Niagara shows Peace, Queenston-Lewiston and Rainbow', r.cards.map((c) => c.name).join() === 'Peace Bridge,Queenston-Lewiston Bridge,Rainbow Bridge', r.cards);
+  await shot(p, 'pick-390-niagara-to-us');
+  await p.context().close();
+
+  // a single lowest, with one crossing left out because its estimate is stale
+  p = await open(390, { routes: live((m, s) => { fresh(m, s); setOf(s, 'windsor_detroit', 0, 'to_canada', { delay_min: 20 }); setOf(s, 'windsor_detroit', 1, 'to_canada', { delay_min: 5, source_updated_at: stamp(T0 - 200 * MIN) }); setOf(s, 'windsor_detroit', 2, 'to_canada', { delay_min: 10 }); }) });
+  await p.settle(); r = await read(p);
+  out('pick: one lowest among fresh estimates; a stale one is shown, tagged and not compared, even though it is lower',
+    r.verdict === `Lowest reported wait: ${names[2]}, 10 min.` && r.extra === `${names[1]} isn't compared because its estimate is stale.`
+    && r.cards[2].win && r.cards[2].tags[0] === 'lowest reported' && !r.cards[1].win && r.cards[1].tags.includes('stale') && r.cards.filter((c) => c.win).length === 1, r);
+  await shot(p, 'pick-390-lowest');
+  await p.context().close();
+
+  // a tie
+  p = await open(1440, { height: 900, routes: live((m, s) => { fresh(m, s); setOf(s, 'windsor_detroit', 0, 'to_canada', { delay_min: 10 }); setOf(s, 'windsor_detroit', 1, 'to_canada', { delay_min: 25 }); setOf(s, 'windsor_detroit', 2, 'to_canada', { delay_min: 10 }); }) });
+  await p.settle(); r = await read(p);
+  out('pick: a tie names both, and both cards are marked', r.verdict === `Tied for the lowest reported wait: ${names[0]} and ${names[2]}, 10 min each.` && r.cards.filter((c) => c.win).length === 2 && r.sw === 1440, r);
+  await shot(p, 'pick-1440-tie');
+  await p.context().close();
+
+  // closed and missing: too little to compare, so no pick, and every state is a word
+  p = await open(390, { routes: live((m, s) => {
+    fresh(m, s);
+    setOf(s, 'windsor_detroit', 0, 'to_canada', { delay_min: null, is_open: false, status_raw: 'Lanes Closed', source_updated_at: null }, 'travellers');
+    const gone = regionIds(s, 'windsor_detroit')[1];
+    s.latest = s.latest.filter((x) => !(x.crossing_id === gone && x.direction === 'to_canada'));
+  }) });
+  await p.settle(); r = await read(p);
+  out('pick: with one crossing closed and one missing there is no pick, and closed and missing are words',
+    r.verdict === 'No pick: only 1 of 3 crossings have a fresh estimate.' && r.cards[0].v === 'Closed' && r.cards[1].v === 'No data' && /not in the latest collection/.test(r.cards[1].when) && !r.cards.some((c) => c.win), r);
+  await p.context().close();
+
+  // an old collection: no pick, whatever the numbers say
+  p = await open(390, { routes: live((m, s) => { fresh(m, s); m.generated_at = new Date(T0 - 300 * MIN).toISOString(); for (const x of rowsOf(s)) x.observed_at = stamp(T0 - 300 * MIN); }) });
+  await p.settle(); r = await read(p);
+  out('pick: when the last collection is over 3 hours old there is no pick', /^No pick: the last collection was 5 h 0 min ago/.test(r.verdict) && !r.cards.some((c) => c.win), r);
+  await p.context().close();
+
+  // a failed last run: the last good export is shown and said to be so
+  p = await open(390, { routes: live(fresh, { run_id: 'x-1', time: new Date(T0 - 5 * MIN).toISOString(), result: 'failure', failed_step: 'dbt build', collected: true }) });
+  await p.settle(); r = await read(p);
+  out('pick: after a failed run the freshness line says the last good export is shown', /The last run failed at dbt build, so this is the last good export\./.test(r.fresh), r.fresh);
+  await p.context().close();
+
+  // the saved snapshot: no pick, cards tagged saved, and only the regions it carries
+  p = await open(390, { routes: { [LIVE + '**']: (x) => x.abort() } });
+  await p.settle(); r = await read(p);
+  out('pick: on the saved snapshot there is no pick, every card says saved, and nothing claims to be current',
+    r.verdict === 'No pick: these are saved readings, not current ones.' && r.cards.length === 3 && r.cards.every((c) => c.tags.includes('saved') && !c.win) && /^Saved readings from .+ nothing here is current\.$/.test(r.fresh) && r.sw === 390, r);
+  await shot(p, 'pick-390-saved');
+  await p.context().close();
+
+  // a shared address opens on its choice
+  p = await open(390, { query: '?to=to_us&region=niagara' });
+  await p.settle(); r = await read(p);
+  out('pick: ?to=to_us&region=niagara opens on that choice', r.to === 'to_us' && r.region === 'niagara' && r.cards[0].name === 'Peace Bridge', r);
   await p.context().close();
 }
 

@@ -61,7 +61,16 @@ def problems(manifest, summary):
     for c in summary.get("crossings") or []:
         if not isinstance(c, dict) or not isinstance(c.get("crossing_id"), str) or not isinstance(c.get("display_name"), str):
             out.append(f"summary.crossings: bad row {c!r}")
-    for r in summary.get("latest") or []:
+    compare = summary.get("compare")  # additive: an export without it is still valid, and the page compares featured only
+    if compare is not None:
+        ok = (isinstance(compare, dict) and isinstance(compare.get("regions"), list) and isinstance(compare.get("latest"), list)
+              and all(isinstance(g, dict) and isinstance(g.get("id"), str) and isinstance(g.get("name"), str)
+                      and isinstance(g.get("crossings"), list) and all(isinstance(c, dict) and isinstance(c.get("crossing_id"), str)
+                                                                       and isinstance(c.get("display_name"), str) for c in g["crossings"])
+                      for g in compare["regions"]))
+        if not ok:
+            out.append("summary.compare is not {regions: [{id, name, crossings}], latest: [...]}")
+    for r in (summary.get("latest") or []) + ((compare or {}).get("latest") or [] if isinstance(compare, dict) and isinstance(compare.get("latest"), list) else []):
         ok = (isinstance(r, dict) and isinstance(r.get("crossing_id"), str) and r.get("direction") in DIRECTIONS
               and r.get("lane") in LANES and _number(r.get("delay_min"), True)
               and (r.get("is_open") is None or isinstance(r.get("is_open"), bool)) and _time(r.get("source_updated_at"), True)

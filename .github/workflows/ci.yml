@@ -48,7 +48,15 @@ jobs:
       # Offline and deterministic: states, freshness, the chart and the saved snapshot. Faults are
       # injected by intercepting the page's own requests; the clock is the test's.
       - name: Page tests
-        run: NODE_PATH="$(npm root -g)" node web/test/page.mjs public/data/v1
+        run: NODE_PATH="$(npm root -g)" SHOTS=page-shots node web/test/page.mjs public/data/v1
+
+      # screenshots of the comparison at 390 and 1440, for review; the tests above are what pass or fail
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: page-shots
+          path: page-shots
+          retention-days: 14
 
       # The self-hosted DuckDB-Wasm in web/vendor/duckdb/ against its manifest's hashes, and the page's CSP.
       - name: Vendored DuckDB and CSP

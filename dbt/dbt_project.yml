@@ -16,6 +16,7 @@ seeds:
       +column_types:
         cbp_port_number: varchar
         featured: boolean
+        region: varchar
     excluded_snapshots:
       +column_types:
         path: varchar
