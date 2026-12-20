@@ -400,7 +400,23 @@ for (const w of [320, 390, 768, 1440]) {
   // a failed last run: the last good export is shown and said to be so
   p = await open(390, { routes: live(fresh, { run_id: 'x-1', time: new Date(T0 - 5 * MIN).toISOString(), result: 'failure', failed_step: 'dbt build', collected: true }) });
   await p.settle(); r = await read(p);
-  out('pick: after a failed run the freshness line says the last good export is shown', /The last run failed at dbt build, so this is the last good export\./.test(r.fresh), r.fresh);
+  out('pick: after a failed run, even with a recent last-good export, there is no pick and the freshness line says why',
+    /^No pick: the last run failed/.test(r.verdict) && !r.cards.some((c) => c.win) && /The last run failed at dbt build, so this is the last good export\./.test(r.fresh), r);
+  await p.context().close();
+
+  // an old export over a recent collection: no pick either, as the badge says "delayed"
+  p = await open(390, { routes: live((m, s) => { fresh(m, s); m.generated_at = new Date(T0 - 300 * MIN).toISOString(); }) });
+  await p.settle(); r = await read(p);
+  out('pick: when the export is over 3 hours old there is no pick', /^No pick: this export was published 5 h 0 min ago/.test(r.verdict) && !r.cards.some((c) => c.win), r);
+  await p.context().close();
+
+  // Niagara at 390: the winner's tag sits under its value, so the longest name keeps one line and every card fits
+  p = await open(390, { query: '?region=niagara', routes: live((m, s) => { fresh(m, s); setOf(s, 'niagara', 0, 'to_canada', { delay_min: 25 }); setOf(s, 'niagara', 1, 'to_canada', { delay_min: 5 }); setOf(s, 'niagara', 2, 'to_canada', { delay_min: 15 }); }) });
+  await p.settle(); r = await read(p);
+  const lines = await p.evaluate(() => [...document.querySelectorAll('#pick-cards h3')].map((h) => Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight))));
+  out('pick: Niagara at 390 x 844: Queenston-Lewiston wins, every name keeps one line, and the verdict and cards are on the first screen',
+    r.verdict === 'Lowest reported wait: Queenston-Lewiston Bridge, 5 min.' && lines.every((n) => n === 1) && r.bottom <= 844 && r.sw === 390, { r, lines });
+  await shot(p, 'pick-390-niagara-lowest');
   await p.context().close();
 
   // the saved snapshot: no pick, cards tagged saved, and only the regions it carries

@@ -244,9 +244,12 @@ const words = (r) => !r ? ['missing', 'No data'] : r.is_open === false ? ['close
 const list = (names) => names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 function verdict(cards) {
-  const { live } = D, runAge = age(seenAt());
+  const { live } = D, runAge = age(seenAt()), exportAge = age(D.manifest.generated_at);
   if (!live) return { k: 'none', text: 'No pick: these are saved readings, not current ones.' };
+  // a failed last run means the page is showing the last good export, however recent: no pick from it
+  if (D.status?.result === 'failure') return { k: 'none', text: "No pick: the last run failed, so these are the last good export's estimates, not the latest." };
   if (runAge > STALE) return { k: 'none', text: `No pick: the last collection was ${span(runAge)} ago, so these estimates may be out of date.` };
+  if (exportAge > STALE) return { k: 'none', text: `No pick: this export was published ${span(exportAge)} ago, so these estimates may be out of date.` };
   const fresh = cards.filter((c) => c.kind === 'num' && !c.stale), left = cards.filter((c) => !fresh.includes(c));
   if (fresh.length < 2 || left.length > 1) {
     return { k: 'none', text: `No pick: only ${fresh.length} of ${cards.length} crossings have a fresh estimate.` };
@@ -289,7 +292,7 @@ function renderPick() {
     const tags = [c.win && 'lowest reported', c.stale && D.live && 'stale', !D.live && 'saved'].filter(Boolean);
     const [, comLabel] = words(c.com);
     return `<li class="card ${c.kind}${c.win ? ' win' : ''}${c.stale && D.live ? ' old' : ''}"><h3>${esc(c.name)}</h3>` +
-      `<p class="v"><b>${esc(c.label)}</b>${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</p>` +
+      `<p class="v"><b>${esc(c.label)}</b>${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</p>` +
       `<p class="when">Travellers · ${when}</p><p class="com">Commercial: ${esc(comLabel)}</p></li>`;
   }).join('');
   // the three ages, kept apart: the agencies' updates, the last collection, the published export

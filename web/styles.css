@@ -281,12 +281,13 @@ section.pick { margin-top: 12px; }
 .cards { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .card { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); min-width: 0; }
 .card.win { border-color: var(--good-line); background: var(--good-wash); }
-.card h3 { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--soft); }
+.card h3 { margin: 0; font-size: var(--fs-sm); line-height: 1.4; font-weight: 600; color: var(--soft); }
 .card .v { margin: 2px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .card .v b { font: 600 var(--fs-xl)/1.25 var(--mono); color: var(--text); }
 .card.closed .v b { color: var(--red); }
 .card.none .v b, .card.missing .v b, .card.old .v b { color: var(--dim); }
-.card .tag { padding: 0 6px; border: 1px solid currentColor; border-radius: 4px; font: 500 var(--fs-xs)/1.6 var(--mono); color: var(--amber); }
+.card .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.card .tag { white-space: nowrap; padding: 0 6px; border: 1px solid currentColor; border-radius: 4px; font: 500 var(--fs-xs)/1.6 var(--mono); color: var(--amber); }
 .card.win .tag:first-of-type { color: var(--good-text); }
 .card .when, .card .com { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-xs); }
 .about { max-width: 860px; }
@@ -304,7 +305,9 @@ section.pick { margin-top: 12px; }
   .cards { grid-template-columns: 1fr; }
   .card { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; }
   .card h3 { grid-column: 1; align-self: center; }
-  .card .v { grid-column: 2; grid-row: 1 / span 2; justify-content: flex-end; align-self: center; }
+  /* the value and its tags stack in a narrow right column, so a long name like Queenston-Lewiston Bridge keeps one line */
+  .card .v { grid-column: 2; grid-row: 1 / span 3; flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px; align-self: center; }
+  .card .tags { flex-direction: column; align-items: flex-end; }
   .card .when, .card .com { grid-column: 1; }
   .card .v b { font-size: var(--fs-lg); }
 }
