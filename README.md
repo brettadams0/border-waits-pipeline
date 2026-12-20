@@ -2,7 +2,8 @@
 
 A scheduled pipeline for the border wait estimates that CBSA and CBP publish for the Canada–US land
 crossings. It stores every run, models the readings with dbt on DuckDB, tests them, and publishes
-Parquet files that a browser can query. The three Windsor–Detroit crossings are featured.
+Parquet files that a browser can query. The three Windsor–Detroit crossings are featured, and the page
+compares them, and the three Niagara crossings, by their lowest reported wait.
 
 The values are wait **estimates published by CBSA and CBP**, not measured crossing times. The
 scheduler is GitHub Actions cron, which is best-effort: the schedule asks for two runs an hour and the
@@ -47,6 +48,25 @@ together with the dbt docs that are live, under a `status.json` naming the faili
 readings were collected, and opens (or comments on) one "pipeline failing" issue. The next good run
 closes it. If no run has ever succeeded, the site holds only that `status.json` and the page shows its
 saved snapshot.
+
+## Comparing crossings
+
+The page's first screen answers one question: heading to Canada or to the US, which crossing in a region
+has the lowest reported wait? Regions are a column of `dim_crossing` (`region`), and the export publishes
+each region's latest rows in `summary.compare`.
+
+- **What is compared**: the travellers-lane estimate each agency last published. It is an estimate, not a
+  measured crossing time, and the page gives no route advice.
+- **When there is no pick**: on the saved snapshot, when the last collection is over 3 hours old, or when
+  more than one crossing in the region has no fresh estimate (closed, pending, missing, or updated over 3
+  hours ago). Equal values are a tie, and every tied crossing is named.
+- **Niagara**: Peace, Rainbow and Queenston-Lewiston were added after their coverage was checked in the
+  published data from Nov 21 to Dec 19, 2026, Eastern time (Nov 22 to Dec 20 UTC): each had an estimate in both directions on all 29 dates, like
+  the Windsor–Detroit crossings. Whirlpool is left out: CBSA doesn't list it (it is NEXUS-only), and CBP
+  published no estimate for it in that window (135 of 135 updates were "Update Pending" or n/a).
+- **Three ages**: the page keeps apart the agency's update time for each reading, the time of the last
+  collection, and the time the export was published, and reports the measured cadence (runs in the last
+  7 days, the typical and the longest gap) rather than the schedule.
 
 ## Data policies
 

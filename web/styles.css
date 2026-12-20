@@ -264,6 +264,56 @@ h2 { margin: 0 0 10px; font: 600 var(--fs-md)/1.3 var(--mono); }
 .state [role="status"] { margin: 0; min-height: 0; color: inherit; }
 .state span:empty { display: none; }
 
+/* ---- Which crossing? The first screen: two choices, a verdict in words, a card per crossing ---- */
+section.pick { margin-top: 12px; }
+.pick-controls { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.seg { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.seg legend { float: left; margin-right: 6px; color: var(--muted); font-size: var(--fs-sm); padding: 0; }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.seg span { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill);
+  color: var(--soft); font-size: var(--fs-sm); cursor: pointer; }
+.seg input:checked + span { background: var(--amber-wash); border-color: var(--amber-line); color: var(--text); font-weight: 600; }
+.seg input:checked + span::before { content: "✓\00a0"; }   /* the choice is a word and a mark, not colour alone */
+.seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+.verdict { margin: 14px 0 0; font-size: var(--fs-md); font-weight: 600; color: var(--text); }
+.verdict.none { color: var(--soft); font-weight: 500; }
+.cards { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.card { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); min-width: 0; }
+.card.win { border-color: var(--good-line); background: var(--good-wash); }
+.card h3 { margin: 0; font-size: var(--fs-sm); line-height: 1.4; font-weight: 600; color: var(--soft); }
+.card .v { margin: 2px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.card .v b { font: 600 var(--fs-xl)/1.25 var(--mono); color: var(--text); }
+.card.closed .v b { color: var(--red); }
+.card.none .v b, .card.missing .v b, .card.old .v b { color: var(--dim); }
+.card .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.card .tag { white-space: nowrap; padding: 0 6px; border: 1px solid currentColor; border-radius: 4px; font: 500 var(--fs-xs)/1.6 var(--mono); color: var(--amber); }
+.card.win .tag:first-of-type { color: var(--good-text); }
+.card .when, .card .com { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-xs); }
+.about { max-width: 860px; }
+#pick-extra:empty { display: none; }
+@media (max-width: 520px) {
+  /* the question, the verdict and every card fit a 390 x 844 phone's first screen */
+  .intro { padding-top: 8px; }
+  section.pick { margin-top: 8px; padding: 12px; }
+  .pick-controls { gap: 8px; }
+  .seg span { min-height: 36px; padding: 0 12px; }
+  .verdict { margin-top: 10px; }
+  .cards { gap: 6px; margin-top: 10px; }
+  .card { padding: 8px 10px; }
+  .card .when, .card .com { margin-top: 0; }
+  .cards { grid-template-columns: 1fr; }
+  .card { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; }
+  /* the name takes the whole first row, so a long one like Queenston-Lewiston Bridge keeps one line;
+     the value and its tags stack at the right of the two lines below it */
+  .card h3 { grid-column: 1 / -1; }
+  .card .v { grid-column: 2; grid-row: 2 / span 2; flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px; align-self: center; }
+  .card .tags { flex-direction: column; align-items: flex-end; }
+  .card .when { grid-column: 1; grid-row: 2; }
+  .card .com { grid-column: 1; grid-row: 3; }
+  .card .v b { font-size: var(--fs-lg); }
+}
+
 section.block { margin: 22px 0; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); scroll-margin-top: 12px; }
 .scroll { overflow-x: auto; max-width: 100%; }
 table { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }

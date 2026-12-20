@@ -27,3 +27,19 @@ def test_ids_and_featured():
     assert len(ids) == len(set(ids))
     assert sorted(r["crossing_id"] for r in SEED if r["featured"] == "true") == [
         "ambassador_bridge", "detroit_windsor_tunnel", "gordie_howe_bridge"]
+
+
+def test_regions_are_the_compared_crossings():
+    """The page compares crossings within a region. Niagara was added after its coverage was checked in the
+    published data (Nov 21 to Dec 19, 2026, Eastern time): Peace, Rainbow and Queenston-Lewiston had an estimate in both
+    directions on every date, like the three Windsor-Detroit crossings. Whirlpool is left out: CBSA doesn't list
+    it, and CBP published no estimate for it (135 of 135 updates were pending or n/a)."""
+    regions = {}
+    for r in SEED:
+        if r["region"]:
+            regions.setdefault(r["region"], []).append(r)
+    assert sorted(regions) == ["niagara", "windsor_detroit"]
+    assert sorted(r["crossing_id"] for r in regions["windsor_detroit"]) == sorted(r["crossing_id"] for r in SEED if r["featured"] == "true")
+    assert sorted(r["crossing_id"] for r in regions["niagara"]) == ["peace_bridge", "queenston_lewiston_bridge", "rainbow_bridge"]
+    # a compared crossing is in both feeds, so both directions can be compared
+    assert all(r["cbsa_csv_name"] and r["cbp_port_number"] for rs in regions.values() for r in rs)

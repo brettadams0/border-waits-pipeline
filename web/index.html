@@ -39,15 +39,34 @@
 <main id="main" class="wrap" tabindex="-1">
   <div class="intro">
     <h1>border-waits</h1>
-    <p class="lede">How long are the waits at the Windsor–Detroit crossings, by hour and direction?</p>
-    <p class="lede">Wait-time estimates published by CBSA and U.S. CBP, collected by a scheduled job and checked by tests.</p>
-    <p class="actions"><a class="button" href="#sql">Query the data with SQL</a></p>
-    <ol class="flow" aria-label="How the data flows"><li>fetch</li><li>model</li><li>test</li><li>publish</li></ol>
+    <p class="lede">Which crossing has the lowest reported wait right now?</p>
     <p class="live-badge" id="live-badge">Loading the latest readings…</p>
     <p class="note state"><span id="data-note" role="status"></span><span id="collecting"></span>
       <button type="button" id="retry" hidden>Try the live data again</button>
       <button type="button" id="use-saved" hidden>Show the saved snapshot</button></p>
     <noscript><p class="note">This page loads its readings with JavaScript. The data files are at <a href="https://brettadams.ca/border-waits-pipeline/data/v1/">brettadams.ca/border-waits-pipeline/data/v1/</a>.</p></noscript>
+  </div>
+
+  <section class="block pick" id="pick" aria-labelledby="pick-title" aria-busy="true">
+    <h2 id="pick-title" class="sr-only">Lowest reported wait</h2>
+    <div class="pick-controls">
+      <fieldset class="seg" id="pick-to"><legend>Heading</legend>
+        <label><input type="radio" name="to" value="to_canada" checked><span>To Canada</span></label>
+        <label><input type="radio" name="to" value="to_us"><span>To the US</span></label></fieldset>
+      <fieldset class="seg" id="pick-region"><legend>Region</legend>
+        <label><input type="radio" name="region" value="windsor_detroit" checked><span>Windsor–Detroit</span></label></fieldset>
+    </div>
+    <p id="pick-verdict" class="verdict" role="status">Loading the latest estimates…</p>
+    <p id="pick-extra" class="note"></p>
+    <ul id="pick-cards" class="cards" role="list"></ul>
+    <p class="note" id="pick-fresh"></p>
+    <p class="note">These are the travellers-lane estimates CBSA and U.S. CBP publish: not measured crossing times, and not route advice.</p>
+  </section>
+
+  <div class="about">
+    <p class="lede">Wait-time estimates published by CBSA and U.S. CBP, collected by a scheduled job and checked by tests.</p>
+    <p class="actions"><a class="button" href="#sql">Query the data with SQL</a></p>
+    <ol class="flow" aria-label="How the data flows"><li>fetch</li><li>model</li><li>test</li><li>publish</li></ol>
   </div>
 
   <section class="block" id="now" aria-labelledby="now-title" aria-busy="true">

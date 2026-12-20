@@ -35,8 +35,13 @@ def test_summary_stays_inside_its_budget_on_a_month_of_data(multiweek):
     and nothing the page doesn't draw."""
     m, s = load(multiweek.out)
     body = (multiweek.out / m["files"]["summary"]["url"]).read_bytes()
-    assert set(s) == {"run_id", "crossings", "latest", "by_hour", "chart"}   # last_48h was fetched and never drawn
+    assert set(s) == {"run_id", "crossings", "latest", "by_hour", "chart", "compare"}   # last_48h was fetched and never drawn
     assert len(s["latest"]) == 3 * 2 * 2 and len(s["by_hour"]) == 3 * 2 * 2 * 24   # the fixture fills every cell: the maximum
+    # the comparison adds the other regions' latest rows only (Niagara: 3 crossings x 2 directions x 2 lanes at most)
+    assert [g["id"] for g in s["compare"]["regions"]] == ["windsor_detroit", "niagara"]
+    assert [c["crossing_id"] for c in s["compare"]["regions"][0]["crossings"]] == [c["crossing_id"] for c in s["crossings"]]
+    assert 0 < len(s["compare"]["latest"]) <= 3 * 2 * 2
+    assert {r["crossing_id"] for r in s["compare"]["latest"]} <= {"peace_bridge", "queenston_lewiston_bridge", "rainbow_bridge"}
     assert len(body) <= 64 * 1024, len(body)
     assert len(gzip.compress(body)) <= 8 * 1024, len(gzip.compress(body))
     assert s["chart"]["window_days"] == 28 and s["chart"]["min_days_band"] > s["chart"]["min_days_solid"] > s["chart"]["min_days_point"]

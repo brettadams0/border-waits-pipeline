@@ -65,6 +65,12 @@ function checkSummary(s) {
     && opt(r.source_updated_at, time) && opt(r.observed_at, time)), 'latest readings');
   check(s.by_hour.every((r) => series(r) && Number.isInteger(r.local_hour) && r.local_hour >= 0 && r.local_hour < 24 && num(r.n) && num(r.days)
     && opt(r.valid_days, num) && opt(r.median_delay_min, num) && opt(r.p90_delay_min, num)), 'hourly rows');
+  // additive (export/contract.py): an export without it compares the featured crossings only
+  const c = s.compare;
+  check(c == null || (Array.isArray(c.regions) && Array.isArray(c.latest) && c.regions.every((g) => g && typeof g.id === 'string' && typeof g.name === 'string'
+    && Array.isArray(g.crossings) && g.crossings.every((x) => x && typeof x.crossing_id === 'string' && typeof x.display_name === 'string'))), 'comparison');
+  check(!c || c.latest.every((r) => series(r) && opt(r.delay_min, num) && opt(r.is_open, (v) => typeof v === 'boolean')
+    && opt(r.source_updated_at, time) && opt(r.observed_at, time)), 'comparison readings');
 }
 
 async function load(base, live) {
@@ -216,6 +222,88 @@ $('chart').addEventListener('keydown', (e) => {
   if (keys[e.key] != null) readHour(keys[e.key]);
 });
 
+// ---------- Which crossing? The first screen's question, answered from the latest estimates ----------
+// One direction and one region at a time; the travellers lane is compared, commercial is shown beside it.
+// A "lowest" pick needs live data, a recent collection and fresh estimates from all but at most one crossing.
+const pick = { dir: 'to_canada', region: 'windsor_detroit' };
+{
+  const q = new URLSearchParams(location.search);
+  if (DIRS.some((d) => d[0] === q.get('to'))) pick.dir = q.get('to');
+  if (q.get('region')) pick.region = q.get('region');
+}
+const regions = () => D.summary.compare?.regions?.filter((g) => g.crossings.length)
+  || [{ id: 'windsor_detroit', name: 'Windsor–Detroit', crossings: D.summary.crossings }];
+// when the agency last updated a reading; a stamp ahead of its fetch counts from the fetch, as in the table
+const updatedAt = (r) => {
+  const at = r.source_updated_at && toDate(r.source_updated_at), seen = toDate(r.observed_at || D.manifest.generated_at);
+  return { t: at && at < seen ? at : seen, stamped: !!at };
+};
+const words = (r) => !r ? ['missing', 'No data'] : r.is_open === false ? ['closed', 'Closed'] : r.delay_min == null
+  ? ['none', /pending/i.test(r.status_raw) ? 'Update pending' : /n\/a|not app/i.test(r.status_raw) ? 'Not applicable' : 'No estimate']
+  : ['num', r.delay_min ? `${r.delay_min} min` : 'No delay'];
+const list = (names) => names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
+function verdict(cards) {
+  const { live } = D, runAge = age(seenAt()), exportAge = age(D.manifest.generated_at);
+  if (!live) return { k: 'none', text: 'No pick: these are saved readings, not current ones.' };
+  // a failed last run means the page is showing the last good export, however recent: no pick from it
+  if (D.status?.result === 'failure') return { k: 'none', text: "No pick: the last run failed, so these are the last good export's estimates, not the latest." };
+  if (runAge > STALE) return { k: 'none', text: `No pick: the last collection was ${span(runAge)} ago, so these estimates may be out of date.` };
+  if (exportAge > STALE) return { k: 'none', text: `No pick: this export was published ${span(exportAge)} ago, so these estimates may be out of date.` };
+  const fresh = cards.filter((c) => c.kind === 'num' && !c.stale), left = cards.filter((c) => !fresh.includes(c));
+  if (fresh.length < 2 || left.length > 1) {
+    return { k: 'none', text: `No pick: only ${fresh.length} of ${cards.length} crossings have a fresh estimate.` };
+  }
+  const low = Math.min(...fresh.map((c) => c.r.delay_min)), win = fresh.filter((c) => c.r.delay_min === low);
+  win.forEach((c) => { c.win = true; });
+  const v = low ? `${low} min` : 'no delay';
+  const text = win.length === fresh.length && win.length > 1 ? `All ${win.length} crossings with a fresh estimate report ${v}.`
+    : win.length > 1 ? `Tied for the lowest reported wait: ${list(win.map((c) => c.name))}, ${v}${low ? ' each' : ''}.`
+    : `Lowest reported wait: ${win[0].name}, ${v}.`;
+  const why = (c) => c.kind === 'num' ? 'its estimate is stale' : c.kind === 'closed' ? 'its travellers lanes are closed'
+    : c.kind === 'missing' ? "it isn't in the latest collection" : `it shows "${c.label.toLowerCase()}"`;
+  return { k: 'pick', text, extra: left.length ? `${left[0].name} isn't compared because ${why(left[0])}.` : '' };
+}
+
+function renderPick() {
+  const s = D.summary, gs = regions();
+  if (!gs.some((g) => g.id === pick.region)) pick.region = gs[0].id;
+  const g = gs.find((x) => x.id === pick.region), who = DIRS.find((d) => d[0] === pick.dir)[2];
+  const all = new Map([...s.latest, ...(s.compare?.latest || [])].map((r) => [`${r.crossing_id}|${r.direction}|${r.lane}`, r]));
+  // region radios are drawn from the data: Niagara appears only in exports that carry it
+  const box = $('pick-region');
+  if (box.dataset.ids !== gs.map((x) => x.id).join()) {
+    box.dataset.ids = gs.map((x) => x.id).join();
+    box.innerHTML = `<legend>Region</legend>` + gs.map((x) => `<label><input type="radio" name="region" value="${esc(x.id)}"><span>${esc(x.name)}</span></label>`).join('');
+  }
+  for (const i of document.querySelectorAll('#pick input')) i.checked = i.value === (i.name === 'to' ? pick.dir : pick.region);
+  const cards = g.crossings.map((c) => {
+    const r = all.get(`${c.crossing_id}|${pick.dir}|travellers`), com = all.get(`${c.crossing_id}|${pick.dir}|commercial`);
+    const [kind, label] = words(r), u = r && updatedAt(r);
+    return { name: c.display_name, r, com, kind, label, u, stale: !!u && (Date.now() - u.t) / 6e4 > STALE };
+  });
+  const v = verdict(cards);
+  $('pick-verdict').className = `verdict ${v.k}`;
+  $('pick-verdict').textContent = v.text;
+  $('pick-extra').textContent = v.extra || '';
+  $('pick-cards').innerHTML = cards.map((c) => {
+    const when = !c.u ? 'not in the latest collection'
+      : `${who} ${c.u.stamped ? 'updated' : 'checked'} <time datetime="${c.u.t.toISOString()}" title="${esc(clock(c.u.t))}">${D.live ? `${span((Date.now() - c.u.t) / 6e4)} ago` : clock(c.u.t)}</time>`;
+    const tags = [c.win && 'lowest reported', c.stale && D.live && 'stale', !D.live && 'saved'].filter(Boolean);
+    const [, comLabel] = words(c.com);
+    return `<li class="card ${c.kind}${c.win ? ' win' : ''}${c.stale && D.live ? ' old' : ''}"><h3>${esc(c.name)}</h3>` +
+      `<p class="v"><b>${esc(c.label)}</b>${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</p>` +
+      `<p class="when">Travellers · ${when}</p><p class="com">Commercial: ${esc(comLabel)}</p></li>`;
+  }).join('');
+  // the three ages, kept apart: the agencies' updates, the last collection, the published export
+  const ups = cards.filter((c) => c.u && c.u.stamped).map((c) => (Date.now() - c.u.t) / 6e4), k = D.manifest.cadence;
+  $('pick-fresh').innerHTML = !D.live ? `Saved readings from ${esc(clock(toDate(seenAt())))}. Live data couldn't be used, so nothing here is current.`
+    : [ups.length ? `Agency updates: ${span(Math.min(...ups))}${ups.length > 1 && Math.round(Math.max(...ups)) !== Math.round(Math.min(...ups)) ? ` to ${span(Math.max(...ups))}` : ''} ago` : '',
+      `Last collection: ${span(age(seenAt()))} ago`, `Export published: ${span(age(D.manifest.generated_at))} ago`].filter(Boolean).join(' · ') +
+      (D.status?.result === 'failure' ? `. The last run failed${D.status.failed_step ? ` at ${esc(D.status.failed_step)}` : ''}, so this is the last good export.` : '.') +
+      (k?.runs_7d ? `<br>Collected ${k.runs_7d} times in the last 7 days, typically ${span(k.median_gap_minutes_7d)} apart; the longest gap was ${span(k.max_gap_minutes_7d)}.` : '');
+}
+
 function renderHead() {
   // "live" needs both a recent export and a recent poll behind it: the older of the two is the one shown
   const { manifest: m, status: st, live } = D, last = Math.max(age(m.generated_at), age(seenAt())), ran = `${span(last)} ago`;
@@ -298,13 +386,13 @@ function state(note, retry, saved) {
   $('data-note').textContent = note;
   $('retry').hidden = !retry;
   $('use-saved').hidden = !saved;
-  for (const id of ['now', 'hours']) $(id).setAttribute('aria-busy', 'false');
+  for (const id of ['now', 'hours', 'pick']) $(id).setAttribute('aria-busy', 'false');
 }
 
 let loading = 0;  // bumped by each start(): a load that a later one replaced draws nothing
 async function start(want) {
   const mine = ++loading;
-  for (const id of ['now', 'hours']) $(id).setAttribute('aria-busy', 'true');
+  for (const id of ['now', 'hours', 'pick']) $(id).setAttribute('aria-busy', 'true');
   $('retry').hidden = $('use-saved').hidden = true;
   if (D) $('data-note').textContent = 'Loading…';
   let next = null, why = '';
@@ -327,7 +415,7 @@ async function start(want) {
   D = next;
   const { summary: s, manifest: m, live } = D;
   try {
-    pickers(); renderHead(); renderNow(); renderHeat(); renderChart(); renderPipeline(); renderHow();
+    pickers(); renderHead(); renderPick(); renderNow(); renderHeat(); renderChart(); renderPipeline(); renderHow();
     $('collecting').textContent = live && s.latest.length && time(m.collecting_since) ? `Collecting since ${clock(toDate(m.collecting_since), { dateStyle: 'medium' })}.` : '';
   } catch (e) {  // the contract check should make this unreachable; if it isn't, say so rather than leave half a page
     D = before;
@@ -342,6 +430,15 @@ async function start(want) {
 }
 
 $('retry').addEventListener('click', () => start());
+// native radios: arrow keys move within a group, and the choice is kept in the address for sharing
+$('pick').addEventListener('change', (e) => {
+  if (!e.target.matches('input[type=radio]')) return;
+  pick[e.target.name === 'to' ? 'dir' : 'region'] = e.target.value;
+  const q = new URLSearchParams(location.search);
+  q.set('to', pick.dir); q.set('region', pick.region);
+  history.replaceState(null, '', `?${q}${location.hash}`);
+  if (D) renderPick();
+});
 $('use-saved').addEventListener('click', () => start('saved'));
 for (const k of ['crossing', 'direction', 'lane']) $('pick-' + k).addEventListener('change', () => D && renderChart());
 $('heat').addEventListener('click', (e) => {
@@ -359,7 +456,7 @@ function reveal(first, last) {
 }
 new ResizeObserver(() => D && renderChart()).observe($('chart'));
 // Ages are recomputed from what is already loaded; nothing is downloaded again.
-setInterval(() => { if (D) { renderHead(); renderNow(); renderPipeline(true); } }, 30000);
+setInterval(() => { if (D) { renderHead(); renderPick(); renderNow(); renderPipeline(true); } }, 30000);
 $('sql-load').addEventListener('click', async () => {
   const b = $('sql-load');
   b.disabled = true;
