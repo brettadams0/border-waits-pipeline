@@ -438,7 +438,7 @@ for (const w of [320, 390, 768, 1440]) {
 for (const reducedMotion of ['no-preference', 'reduce']) {
   const p = await open(1440, { height: 900, reducedMotion });
   await p.settle();
-  const marks = () => p.evaluate(() => [...document.querySelectorAll('summary')].map((s) => {
+  const marks = () => p.evaluate(() => [...document.querySelectorAll('main summary')].map((s) => {
     const m = getComputedStyle(s, '::before');
     return { w: parseFloat(m.width), clip: m.clipPath !== 'none', t: m.transform, dur: m.transitionDuration };
   }));
@@ -450,6 +450,93 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     closed.length === 2 && closed.every((m) => m.w > 0 && m.clip && m.t === 'none') && opened[0].t !== 'none' && opened[1].t === 'none'
     && closed.every((m) => (reducedMotion === 'reduce') === (m.dur === '0s')), { closed, opened });
   await p.context().close();
+}
+
+// ---------- Turn the clock (24-hour slider) and road lanes ----------
+{
+  const byHourMap = new Map(summary0.by_hour.filter((r) => r.direction === 'to_canada' && r.lane === 'travellers').map((r) => [`${r.crossing_id}|${r.local_hour}`, r]));
+  const p = await open(1440, { height: 900 });
+  await p.settle();
+  const readSigns = () => p.evaluate(() => ({
+    val: document.getElementById('clock-slider').value,
+    backHidden: document.getElementById('clock-now').hidden,
+    cards: [...document.querySelectorAll('#pick-cards .card')].map((c) => ({
+      name: c.querySelector('h3').textContent,
+      v: c.querySelector('.v b').textContent,
+      when: c.querySelector('.when').textContent,
+      delayed: c.classList.contains('delayed'),
+      tags: [...c.querySelectorAll('.tag')].map((t) => t.textContent),
+    })),
+  }));
+  const setClock = (h) => p.evaluate((hour) => {
+    const el = document.getElementById('clock-slider');
+    el.value = String(hour);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, h);
+  const fmt = (v) => Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10);
+
+  // Three sampled hours compared directly against summary0.by_hour
+  const sampled = [8, 16, 17];
+  const comparisons = [];
+  for (const h of sampled) {
+    await setClock(h);
+    const s = await readSigns();
+    const ok = !s.backHidden && summary0.crossings.every((c, i) => {
+      const r = byHourMap.get(`${c.crossing_id}|${h}`);
+      const card = s.cards[i];
+      if (!r || r.n === 0 || r.median_delay_min == null) return card.v === 'No readings' && card.when.includes('no readings');
+      const expectedV = `${fmt(r.median_delay_min)} min`;
+      const expectedSample = `${String(h).padStart(2, '0')}:00 · median of ${r.n} ${r.n === 1 ? 'reading' : 'readings'}`;
+      const fewOk = r.n < 5 ? card.tags.includes('few readings') : !card.tags.includes('few readings');
+      return card.v === expectedV && card.when.startsWith(expectedSample) && card.delayed === (r.median_delay_min > 0) && fewOk;
+    });
+    comparisons.push({ h, ok, cards: s.cards });
+  }
+  out('clock: at three sampled hours (8:00, 16:00, 17:00), signs equal by_hour median and sample count', comparisons.every((c) => c.ok), comparisons);
+
+  // Keyboard-only control on slider + Back to now
+  await p.focus('#clock-slider');
+  await p.keyboard.press('ArrowRight'); // 17 -> 18
+  const kRight = await readSigns();
+  await p.keyboard.press('Home'); // -> -1 (Now)
+  const kHome = await readSigns();
+  await setClock(16);
+  await p.click('#clock-now');
+  const back = await readSigns();
+  out('clock: keyboard ArrowRight/Home and Back to now button work', kRight.val === '18' && kHome.val === '-1' && kHome.backHidden && back.val === '-1' && back.backHidden, { kRight: kRight.val, kHome: kHome.val, back: back.val });
+
+  // Road lanes: 3 strips x 24 cells, clicking a cell turns the clock to that hour
+  const laneInfo = await p.evaluate(() => ({
+    strips: document.querySelectorAll('#lanes .lane-strip').length,
+    cells: document.querySelectorAll('#lanes .lane-cell').length,
+  }));
+  await p.click('#lanes .lane-cell[data-h="12"] >> nth=0');
+  const afterLane = await readSigns();
+  out('lanes: 3 strips x 24 cells, clicking a cell turns the clock to that hour', laneInfo.strips === 3 && laneInfo.cells === 72 && afterLane.val === '12' && !afterLane.backHidden, { laneInfo, afterLane: afterLane.val });
+  await p.context().close();
+
+  // An hour without data (missing, n=0, or median=null) says "No readings" and never shows 0 min
+  const pMiss = await open(1440, { height: 900, routes: live((m, s) => {
+    s.by_hour = s.by_hour.filter((r) => !(r.direction === 'to_canada' && r.lane === 'travellers' && r.local_hour === 3));
+    s.by_hour.push(
+      { crossing_id: s.crossings[0].crossing_id, direction: 'to_canada', lane: 'travellers', local_hour: 3, n: 0, days: 0, valid_days: 0, median_delay_min: null, p90_delay_min: null },
+      { crossing_id: s.crossings[1].crossing_id, direction: 'to_canada', lane: 'travellers', local_hour: 3, n: 4, days: 2, valid_days: 2, median_delay_min: null, p90_delay_min: null }
+    );
+    // crossings[2] has no row at all for hour 3
+  }) });
+  await pMiss.settle();
+  await pMiss.evaluate(() => {
+    const el = document.getElementById('clock-slider');
+    el.value = '3';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const miss = await pMiss.evaluate(() => [...document.querySelectorAll('#pick-cards .card')].map((c) => ({
+    v: c.querySelector('.v b').textContent, when: c.querySelector('.when').textContent,
+  })));
+  const hatched = await pMiss.evaluate(() => [...document.querySelectorAll('#lanes .lane-cell[data-h="3"]')].every((c) => c.classList.contains('sno')));
+  out('clock: hours without data (n=0, null median, or missing row) show "No readings" (never 0 min) and hatched lane cells',
+    miss.length === 3 && miss.every((c) => c.v === 'No readings' && !c.v.includes('0 min')) && hatched, { miss, hatched });
+  await pMiss.context().close();
 }
 
 await b.close(); srv.close(); summary();
