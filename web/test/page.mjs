@@ -505,15 +505,61 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
   const back = await readSigns();
   out('clock: keyboard ArrowRight/Home and Back to now button work', kRight.val === '18' && kHome.val === '-1' && kHome.backHidden && back.val === '-1' && back.backHidden, { kRight: kRight.val, kHome: kHome.val, back: back.val });
 
-  // Road lanes: 3 strips x 24 cells, clicking a cell turns the clock to that hour
+  // Road lanes: 3 strips x 24 cells, roving tabindex (1 tab stop + arrow keys), focus preserved on Enter
   const laneInfo = await p.evaluate(() => ({
     strips: document.querySelectorAll('#lanes .lane-strip').length,
     cells: document.querySelectorAll('#lanes .lane-cell').length,
+    tabStops: document.querySelectorAll('#lanes .lane-cell[tabindex="0"]').length,
+  }));
+  await p.focus('#lanes .lane-cell[tabindex="0"]');
+  await p.keyboard.press('ArrowRight'); // row 0, hour 1
+  await p.keyboard.press('ArrowDown');  // row 1, hour 1
+  await p.keyboard.press('Enter');      // activates hour 1 without dropping focus
+  const afterKey = await p.evaluate(() => ({
+    val: document.getElementById('clock-slider').value,
+    activeTag: document.activeElement?.tagName,
+    activeRow: document.activeElement?.dataset?.row,
+    activeH: document.activeElement?.dataset?.h,
+    tabStops: document.querySelectorAll('#lanes .lane-cell[tabindex="0"]').length,
   }));
   await p.click('#lanes .lane-cell[data-h="12"] >> nth=0');
   const afterLane = await readSigns();
-  out('lanes: 3 strips x 24 cells, clicking a cell turns the clock to that hour', laneInfo.strips === 3 && laneInfo.cells === 72 && afterLane.val === '12' && !afterLane.backHidden, { laneInfo, afterLane: afterLane.val });
+  out('lanes: 3 strips x 24 cells, one roving tab stop, arrow keys move and Enter keeps focus on the chosen cell',
+    laneInfo.strips === 3 && laneInfo.cells === 72 && laneInfo.tabStops === 1
+    && afterKey.val === '1' && afterKey.activeTag === 'BUTTON' && afterKey.activeRow === '1' && afterKey.activeH === '1' && afterKey.tabStops === 1
+    && afterLane.val === '12' && !afterLane.backHidden, { laneInfo, afterKey, afterLane: afterLane.val });
   await p.context().close();
+
+  // Finding 1: Niagara has no published hourly history -> clock is disabled and says so, never false "No readings"
+  const pNiagara = await open(1440, { height: 900, query: '?region=niagara' });
+  await pNiagara.settle();
+  const niagaraState = await pNiagara.evaluate(() => ({
+    disabled: document.getElementById('clock-slider').disabled,
+    readout: document.getElementById('clock-readout').textContent,
+    values: [...document.querySelectorAll('#pick-cards .card .v b')].map((b) => b.textContent),
+  }));
+  out('clock: Niagara disables the clock and explains hourly history is Windsor–Detroit only (never false "No readings")',
+    niagaraState.disabled && /isn't published for Niagara/i.test(niagaraState.readout) && niagaraState.values.every((v) => v !== 'No readings'), niagaraState);
+  await pNiagara.context().close();
+
+  // Finding 4: on the saved snapshot, choosing an hour keeps the "saved" labels on every card
+  const pSavedClock = await open(1440, { height: 900, routes: { [LIVE + '**']: (r) => r.abort() } });
+  await pSavedClock.settle();
+  await pSavedClock.evaluate(() => {
+    const el = document.getElementById('clock-slider');
+    el.value = '16';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const savedClock = await pSavedClock.evaluate(() => ({
+    fresh: document.getElementById('pick-fresh').textContent,
+    cards: [...document.querySelectorAll('#pick-cards .card')].map((c) => ({
+      v: c.querySelector('.v b').textContent,
+      tags: [...c.querySelectorAll('.tag')].map((t) => t.textContent),
+    })),
+  }));
+  out('clock: on the saved snapshot, choosing an hour keeps the "saved" label on every card',
+    savedClock.cards.length === 3 && savedClock.cards.every((c) => c.tags.includes('saved')) && /Saved snapshot/i.test(savedClock.fresh), savedClock);
+  await pSavedClock.context().close();
 
   // An hour without data (missing, n=0, or median=null) says "No readings" and never shows 0 min
   const pMiss = await open(1440, { height: 900, routes: live((m, s) => {

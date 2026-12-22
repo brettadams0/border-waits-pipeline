@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>border-waits · live demo | Brett Adams</title>
 <meta name="description" content="Border wait-time estimates from the Canadian and U.S. border agencies, collected on a schedule, tested, and queryable with SQL in your browser.">
-<meta name="theme-color" content="#00553D">
+<meta name="theme-color" content="#00553D" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#003D2C" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="border-waits · live demo | Brett Adams">
 <meta property="og:description" content="Border wait-time estimates from the Canadian and U.S. border agencies, collected on a schedule, tested, and queryable with SQL in your browser.">
@@ -106,17 +106,6 @@
       <span><i class="sw sw-no"></i> No readings</span>
     </p>
 
-    <details id="hours-values">
-      <summary>Show values</summary>
-      <div class="scroll" tabindex="0" role="region" aria-label="Wait by hour table">
-        <table id="hour-table">
-          <caption>Median and 90th percentile wait by local hour.</caption>
-          <thead><tr><th scope="col">Hour</th><th scope="col">Median (min)</th><th scope="col">p90 (min)</th><th scope="col">Estimates</th><th scope="col">Days with an estimate</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </details>
-
     <div class="series-explorer">
       <p class="note" id="heat-note">All lanes and directions: choose a row to inspect its hourly median and 90th percentile below.</p>
       <div id="heat" class="heat"></div>
@@ -129,6 +118,16 @@
       <p class="note" id="chart-read" aria-live="polite"></p>
       <p class="note" id="chart-key"></p>
       <p class="note" id="chart-days"></p>
+      <details id="hours-values">
+        <summary id="hours-values-summary">Show values</summary>
+        <div class="scroll" tabindex="0" role="region" aria-label="Wait by hour table">
+          <table id="hour-table">
+            <caption>Median and 90th percentile wait by local hour.</caption>
+            <thead><tr><th scope="col">Hour</th><th scope="col">Median (min)</th><th scope="col">p90 (min)</th><th scope="col">Estimates</th><th scope="col">Days with an estimate</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
     </div>
   </section>
 

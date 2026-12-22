@@ -391,6 +391,10 @@ h2 {
   border: 2px solid var(--ba-bg);
   border-radius: 0;
 }
+.clock-slider:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .clock-ticks {
   display: flex;
   justify-content: space-between;

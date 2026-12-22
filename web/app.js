@@ -133,27 +133,49 @@ const daysOf = (r) => r ? r.valid_days ?? r.days : 0;
 
 // Road lanes chart: one strip per crossing for the active direction (travellers lane), 24 hourly cells
 // in four steps of median delay (0, 1–10, 11–30, >30 min). Non-zero cells print their number;
-// cells without data are hatched. Clicking a cell turns the clock to that hour.
+// cells without data are hatched. Uses roving tabindex (one tab stop + arrow keys) and updates
+// active state in place so keyboard activation never drops focus.
+let laneFocus = { row: 0, h: 0 };
+
+function setLaneTabindex(row, h) {
+  laneFocus = { row, h };
+  for (const b of $('lanes').querySelectorAll('.lane-cell')) {
+    b.tabIndex = +b.dataset.row === row && +b.dataset.h === h ? 0 : -1;
+  }
+}
+
+function syncLanesActive() {
+  for (const b of $('lanes').querySelectorAll('.lane-cell')) {
+    const on = pick.hour === +b.dataset.h;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+}
+
 function renderLanes() {
   const s = D.summary, dir = pick.dir, dirLabel = DIRS.find((d) => d[0] === dir)[1];
+  const hadFocus = !!document.activeElement?.closest?.('#lanes');
+  if (laneFocus.row >= s.crossings.length) laneFocus.row = 0;
   const by = new Map(s.by_hour.filter((r) => r.direction === dir && r.lane === 'travellers').map((r) => [`${r.crossing_id}|${r.local_hour}`, r]));
   const stepOf = (v) => v === 0 ? 's0' : v <= 10 ? 's1' : v <= 30 ? 's2' : 's3';
-  const rows = s.crossings.map((c) => {
+  const rows = s.crossings.map((c, rowIdx) => {
     const cells = Array.from({ length: 24 }, (_, h) => {
       const r = by.get(`${c.crossing_id}|${h}`);
       const has = r && r.n > 0 && r.median_delay_min != null;
       const on = pick.hour === h;
+      const ti = rowIdx === laneFocus.row && h === laneFocus.h ? 0 : -1;
       if (!has) {
-        return `<button type="button" class="lane-cell sno${on ? ' active' : ''}" data-h="${h}" aria-pressed="${on}" aria-label="${esc(c.display_name)}, ${pad2(h)}:00: no readings" title="${pad2(h)}:00: no readings"></button>`;
+        return `<button type="button" class="lane-cell sno${on ? ' active' : ''}" data-row="${rowIdx}" data-h="${h}" tabindex="${ti}" aria-pressed="${on}" aria-label="${esc(c.display_name)}, ${pad2(h)}:00: no readings" title="${pad2(h)}:00: no readings"></button>`;
       }
       const v = r.median_delay_min, txt = v > 0 ? fmtMin(v) : '';
       const few = r.n < 5 ? ', few readings' : '';
       const tip = `${pad2(h)}:00: median ${fmtMin(v)} min · ${r.n} ${r.n === 1 ? 'reading' : 'readings'}${r.n < 5 ? ' · few readings' : ''}`;
-      return `<button type="button" class="lane-cell ${stepOf(v)}${on ? ' active' : ''}" data-h="${h}" aria-pressed="${on}" aria-label="${esc(c.display_name)}, ${pad2(h)}:00: median ${fmtMin(v)} min (${r.n} ${r.n === 1 ? 'reading' : 'readings'}${few})" title="${esc(tip)}">${esc(txt)}</button>`;
+      return `<button type="button" class="lane-cell ${stepOf(v)}${on ? ' active' : ''}" data-row="${rowIdx}" data-h="${h}" tabindex="${ti}" aria-pressed="${on}" aria-label="${esc(c.display_name)}, ${pad2(h)}:00: median ${fmtMin(v)} min (${r.n} ${r.n === 1 ? 'reading' : 'readings'}${few})" title="${esc(tip)}">${esc(txt)}</button>`;
     }).join('');
-    return `<div class="lane-row"><div class="lane-head"><h3>${esc(c.display_name)}</h3><span>${esc(dirLabel)} · travellers</span></div><div class="lane-strip">${cells}</div></div>`;
+    return `<div class="lane-row"><div class="lane-head"><h3>${esc(c.display_name)}</h3><span>${esc(dirLabel)} · travellers</span></div><div class="lane-strip" role="group" aria-label="${esc(c.display_name)}, ${esc(dirLabel)}, travellers, 24 hours">${cells}</div></div>`;
   }).join('');
   $('lanes').innerHTML = rows + '<div class="lane-hours" aria-hidden="true"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>';
+  if (hadFocus) $('lanes').querySelector(`.lane-cell[data-row="${laneFocus.row}"][data-h="${laneFocus.h}"]`)?.focus();
 }
 
 // Every series at once: a row of 24 squares per lane, brighter for a longer median. A square is left
@@ -208,7 +230,10 @@ function renderChart() {
   $('chart-days').textContent = `The median of the estimates published in each local hour over the last ${g.window_days} days` +
     `${g.days_with_readings != null ? `, ${g.days_with_readings} of which have readings` : ''}. The shaded band reaches the 90th percentile where an hour has ${g.min_days_band} days. ` +
     'These are display rules for how much history a point rests on, not confidence levels.';
-  $('hour-table').caption.textContent = `Median and 90th percentile wait by local hour over the last ${g.window_days} days.`;
+  const cxName = s.crossings.find((c) => c.crossing_id === cx)?.display_name || cx;
+  const dirLabel = DIRS.find((d) => d[0] === dir)?.[1] || dir;
+  if ($('hours-values-summary')) $('hours-values-summary').textContent = `Show values: ${cxName} · ${dirLabel} · ${lane}`;
+  $('hour-table').caption.textContent = `${cxName} (${dirLabel}, ${lane}): median and 90th percentile wait by local hour over the last ${g.window_days} days.`;
   $('hour-table').tBodies[0].innerHTML = hours.map((h) => {
     const r = by.get(h), d = days(h);
     return `<tr><th scope="row">${h}:00</th>${d < g.min_days_point ? '<td colspan="2" class="none">too few days yet</td>'
@@ -298,10 +323,17 @@ function verdict(cards) {
   return { k: 'pick', text, extra: left.length ? `${left[0].name} isn't compared because ${why(left[0])}.` : '' };
 }
 
+const regionHasHistory = (g) => {
+  const featured = new Set(D.summary.crossings.map((c) => c.crossing_id));
+  return g.crossings.some((c) => featured.has(c.crossing_id) || D.summary.by_hour.some((r) => r.crossing_id === c.crossing_id));
+};
+
 function renderPick() {
   const s = D.summary, gs = regions();
   if (!gs.some((g) => g.id === pick.region)) pick.region = gs[0].id;
   const g = gs.find((x) => x.id === pick.region), who = DIRS.find((d) => d[0] === pick.dir)[2];
+  const hasHistory = regionHasHistory(g);
+  if (!hasHistory && pick.hour >= 0) pick.hour = -1;
   // region radios are drawn from the data: Niagara appears only in exports that carry it
   const box = $('pick-region');
   if (box.dataset.ids !== gs.map((x) => x.id).join()) {
@@ -312,15 +344,16 @@ function renderPick() {
 
   const slider = $('clock-slider'), nowBtn = $('clock-now'), readout = $('clock-readout');
   if (slider) {
+    slider.disabled = !hasHistory;
     slider.value = String(pick.hour);
-    slider.setAttribute('aria-valuetext', pick.hour < 0 ? 'Now' : `${pad2(pick.hour)}:00`);
+    slider.setAttribute('aria-valuetext', !hasHistory ? `Hourly history isn't published for ${g.name}` : pick.hour < 0 ? 'Now' : `${pad2(pick.hour)}:00`);
   }
-  if (nowBtn) nowBtn.hidden = pick.hour < 0;
+  if (nowBtn) nowBtn.hidden = !hasHistory || pick.hour < 0;
 
   // Scrubbed to a specific local hour: show by_hour travellers medians + sample counts
-  if (pick.hour >= 0) {
+  if (hasHistory && pick.hour >= 0) {
     const h = pick.hour, gt = gates();
-    if (readout) readout.textContent = `${pad2(h)}:00 · ${gt.window_days}-day median (travellers)`;
+    if (readout) readout.textContent = `${pad2(h)}:00 · ${gt.window_days}-day median (travellers)${!D.live ? ' · saved' : ''}`;
     const by = new Map(s.by_hour.filter((r) => r.direction === pick.dir && r.local_hour === h).map((r) => [`${r.crossing_id}|${r.lane}`, r]));
     const cards = g.crossings.map((c) => {
       const r = by.get(`${c.crossing_id}|travellers`), com = by.get(`${c.crossing_id}|commercial`);
@@ -331,31 +364,36 @@ function renderPick() {
     const any = cards.some((c) => c.has);
     $('pick-verdict').className = 'verdict none';
     $('pick-verdict').textContent = any
-      ? `Typical waits at ${pad2(h)}:00 (${gt.window_days}-day median, travellers lane).`
-      : `No hourly readings at ${pad2(h)}:00 for ${g.name}.`;
+      ? `${!D.live ? 'Saved snapshot: t' : 'T'}ypical waits at ${pad2(h)}:00 (${gt.window_days}-day median, travellers lane).`
+      : `${!D.live ? 'Saved snapshot: n' : 'N'}o readings at ${pad2(h)}:00 for ${g.name}.`;
     $('pick-extra').textContent = '';
     $('pick-cards').innerHTML = cards.map((c) => {
       if (!c.has) {
+        const tags = [!D.live && 'saved'].filter(Boolean);
         const comTxt = c.hasCom ? `${fmtMin(c.com.median_delay_min)} min (median of ${c.com.n})` : 'No readings';
         return `<li class="card missing"><h3>${esc(c.name)}</h3>` +
-          '<p class="v"><b>No readings</b></p>' +
+          `<p class="v"><b>No readings</b>${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</p>` +
           `<p class="when">${pad2(h)}:00 · no readings</p>` +
           `<p class="com">Commercial: ${esc(comTxt)}</p></li>`;
       }
       const v = c.r.median_delay_min, n = c.r.n, delayed = v > 0, few = n < 5;
-      const tags = few ? ['few readings'] : [];
+      const tags = [!D.live && 'saved', few && 'few readings'].filter(Boolean);
       const sample = `${pad2(h)}:00 · median of ${n} ${n === 1 ? 'reading' : 'readings'}${few ? ' · few readings' : ''}`;
       const comTxt = c.hasCom ? `${fmtMin(c.com.median_delay_min)} min (median of ${c.com.n})` : 'No readings';
       return `<li class="card num${delayed ? ' delayed' : ''}"><h3>${esc(c.name)}</h3>` +
         `<p class="v"><b>${signMarkup('num', `${fmtMin(v)} min`)}</b>${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</p>` +
         `<p class="when">${esc(sample)}</p><p class="com">Commercial: ${esc(comTxt)}</p></li>`;
     }).join('');
-    $('pick-fresh').textContent = `Showing ${pad2(h)}:00 medians from the last ${gt.window_days} days (${gt.days_with_readings ?? '—'} days with readings). Drag to Now or select "Back to now" for the latest estimates.`;
+    $('pick-fresh').textContent = !D.live
+      ? `Saved snapshot from ${clock(toDate(seenAt()))}: showing ${pad2(h)}:00 medians from the last ${gt.window_days} days. Nothing here is current.`
+      : `Showing ${pad2(h)}:00 medians from the last ${gt.window_days} days (${gt.days_with_readings ?? '—'} days with readings). Drag to Now or select "Back to now" for the latest estimates.`;
     return;
   }
 
   // Now: latest estimates with honest live / stale / failing / saved logic
-  if (readout) readout.textContent = 'Now · latest estimates';
+  if (readout) readout.textContent = !hasHistory
+    ? `Hourly history isn't published for ${g.name} (Windsor–Detroit only).`
+    : 'Now · latest estimates';
   const all = new Map([...s.latest, ...(s.compare?.latest || [])].map((r) => [`${r.crossing_id}|${r.direction}|${r.lane}`, r]));
   const cards = g.crossings.map((c) => {
     const r = all.get(`${c.crossing_id}|${pick.dir}|travellers`), com = all.get(`${c.crossing_id}|${pick.dir}|commercial`);
@@ -512,7 +550,7 @@ async function start(want) {
 
 function setHour(h) {
   pick.hour = h;
-  if (D) { renderPick(); renderLanes(); }
+  if (D) { renderPick(); syncLanesActive(); }
 }
 
 $('retry').addEventListener('click', () => start());
@@ -533,7 +571,24 @@ $('clock-now').addEventListener('click', () => {
 $('lanes').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-h]');
   if (!b) return;
-  setHour(Number(b.dataset.h));
+  setLaneTabindex(+b.dataset.row, +b.dataset.h);
+  setHour(+b.dataset.h);
+});
+$('lanes').addEventListener('keydown', (e) => {
+  const b = e.target.closest('button[data-h]');
+  if (!b || !D) return;
+  const rows = D.summary.crossings.length;
+  let row = +b.dataset.row, h = +b.dataset.h;
+  if (e.key === 'ArrowRight') h = Math.min(23, h + 1);
+  else if (e.key === 'ArrowLeft') h = Math.max(0, h - 1);
+  else if (e.key === 'ArrowDown') row = Math.min(rows - 1, row + 1);
+  else if (e.key === 'ArrowUp') row = Math.max(0, row - 1);
+  else if (e.key === 'Home') h = 0;
+  else if (e.key === 'End') h = 23;
+  else return;
+  e.preventDefault();
+  setLaneTabindex(row, h);
+  $('lanes').querySelector(`.lane-cell[data-row="${row}"][data-h="${h}"]`)?.focus();
 });
 $('use-saved').addEventListener('click', () => start('saved'));
 for (const k of ['crossing', 'direction', 'lane']) $('pick-' + k).addEventListener('change', () => D && renderChart());
