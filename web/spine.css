@@ -1,0 +1,53 @@
+/*! ba-spine 1.0.0 | source: brettadams0.github.io/public/spine/ | do not edit vendored copies */
+:root{
+  --ba-bg:#FFFFFF; --ba-surface:#F4F5F7; --ba-text:#14181F; --ba-muted:#565D69;
+  --ba-line:#7C8491; --ba-hair:#DFE2E7; --ba-link:#0B6B57; --ba-on-link:#FFFFFF;
+  --ba-focus:#1D4ED8; --ba-error:#B42318;
+  --ba-sans:"IBM Plex Sans","IBM Plex Sans Fallback",system-ui,sans-serif;
+  --ba-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --ba-display:var(--ba-sans);
+  --ba-fs-14:.875rem; --ba-fs-16:1rem; --ba-fs-20:1.25rem; --ba-fs-28:1.75rem; --ba-fs-40:2.5rem;
+  --ba-s4:.25rem; --ba-s8:.5rem; --ba-s12:.75rem; --ba-s16:1rem; --ba-s24:1.5rem;
+  --ba-s32:2rem; --ba-s48:3rem; --ba-s72:4.5rem; --ba-s112:7rem;
+  --ba-press:120ms; --ba-state:180ms; --ba-reveal:260ms; --ba-exit:195ms; --ba-travel:280ms;
+  --ba-ease-out:cubic-bezier(.22,1,.36,1); --ba-ease-in:cubic-bezier(.4,0,1,1);
+  --ba-ease-move:cubic-bezier(.77,0,.175,1);
+  --ba-bar-h:2.75rem; --ba-bar-bg:var(--ba-bg); --ba-bar-fg:var(--ba-text); --ba-bar-rule:var(--ba-hair);
+}
+@media (prefers-color-scheme:dark){:root{
+  --ba-bg:#0B0C0E; --ba-surface:#16181C; --ba-text:#EDEFF2; --ba-muted:#A3A9B4;
+  --ba-line:#6C7380; --ba-hair:#2A2D33; --ba-link:#5FD4B4; --ba-on-link:#0B0C0E;
+  --ba-focus:#9DB8FF; --ba-error:#FF9A8F;
+}}
+@media (prefers-reduced-motion:reduce){:root{
+  --ba-press:0ms; --ba-state:0ms; --ba-reveal:0ms; --ba-exit:0ms; --ba-travel:0ms;
+}}
+:where(a,button,input,select,textarea,summary,canvas,[tabindex]):focus-visible{
+  outline:3px solid var(--ba-focus); outline-offset:2px;
+}
+.ba-skip{position:absolute;left:var(--ba-s8);top:-4rem;z-index:30;padding:var(--ba-s12);
+  background:var(--ba-bar-fg);color:var(--ba-bar-bg);font:500 var(--ba-fs-16)/1.2 var(--ba-sans)}
+.ba-skip:focus{top:0}
+.ba-bar{box-sizing:border-box;display:flex;align-items:center;gap:var(--ba-s16);height:var(--ba-bar-h);
+  padding-inline:max(var(--ba-s16),env(safe-area-inset-left)) max(var(--ba-s16),env(safe-area-inset-right));
+  background:var(--ba-bar-bg);color:var(--ba-bar-fg);box-shadow:inset 0 -1px var(--ba-bar-rule);
+  font:500 var(--ba-fs-14)/1.2 var(--ba-sans)}
+.ba-bar a,.ba-bar summary{display:inline-flex;align-items:center;min-height:2.75rem;
+  color:inherit;text-decoration:none;white-space:nowrap;cursor:pointer}
+.ba-bar a:hover,.ba-bar summary:hover{text-decoration:underline;text-underline-offset:.25em}
+.ba-bar :focus-visible{outline-offset:-3px}
+.ba-home{gap:var(--ba-s8)}
+.ba-here{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
+.ba-links{display:flex;gap:var(--ba-s16);margin-left:auto}
+.ba-more{display:none;margin-left:auto;position:relative}
+.ba-more>div{position:absolute;right:0;top:100%;z-index:20;display:grid;min-width:11rem;
+  padding:var(--ba-s8) var(--ba-s16);background:var(--ba-bar-bg);border:1px solid var(--ba-bar-fg)}
+@media (max-width:639.98px){.ba-links{display:none}.ba-more{display:block}}
+@media (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  ::view-transition-group(ba-stage){animation-duration:280ms;
+    animation-timing-function:cubic-bezier(.77,0,.175,1)}
+  ::view-transition-old(root){animation-duration:120ms}
+  ::view-transition-new(root){animation-duration:180ms}
+}
+@media print{.ba-bar{display:none}}
