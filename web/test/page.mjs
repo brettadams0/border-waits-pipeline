@@ -585,4 +585,52 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
   await pMiss.context().close();
 }
 
+// ---------- Growth pass: telemetry adapter, demo_start -> demo_aha, privacy choices, JSON-LD ----------
+{
+  // Real telemetry.js: provider is "none", default denied, Privacy choices buttons present, JSON-LD valid
+  const p = await open(1440, { height: 900 });
+  await p.settle();
+  const meta = await p.evaluate(() => {
+    const ld = JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent);
+    const privacy = document.querySelector('[data-privacy-choices]');
+    return {
+      hasAdapter: typeof window.baTelemetry?.track === 'function',
+      enabled: window.baTelemetry?.enabled(),
+      ldType: ld['@type'],
+      ldUrl: ld.url,
+      ldFree: ld.isAccessibleForFree,
+      ldOffers: 'offers' in ld,
+      hasAllow: !!privacy?.querySelector('[data-consent-btn="granted"]'),
+      hasDecline: !!privacy?.querySelector('[data-consent-btn="denied"]'),
+      status: privacy?.querySelector('[data-consent-status]')?.textContent,
+      caseLink: !!document.querySelector('footer a[href="/projects/border-waits/"]'),
+    };
+  });
+  out('growth: real telemetry adapter defaults off, Privacy choices and case link present, WebApplication JSON-LD valid with no paid offer',
+    meta.hasAdapter && meta.enabled === false && meta.ldType === 'WebApplication' && meta.ldUrl === 'https://brettadams.ca/border-waits/'
+    && meta.ldFree === true && !meta.ldOffers && meta.hasAllow && meta.hasDecline && /Analytics off/.test(meta.status || '') && meta.caseLink, meta);
+  await p.context().close();
+
+  // Verify demo_start -> demo_aha once on populated hour change (and not duplicated)
+  const pSpy = await open(1440, { height: 900, routes: {
+    '**/border-waits/telemetry.js': (r) => r.fulfill({
+      status: 200,
+      contentType: 'text/javascript',
+      body: 'window.__ev = []; window.baTelemetry = { init(){}, setConsent(){}, enabled(){ return false; }, track(e, p){ window.__ev.push([e, p]); } };',
+    }),
+  } });
+  await pSpy.settle();
+  await pSpy.check('#pick input[value=to_us]');
+  await pSpy.evaluate(() => {
+    const el = document.getElementById('clock-slider');
+    el.value = '16'; el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.value = '17'; el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const evs = await pSpy.evaluate(() => window.__ev);
+  out('growth: switching direction and hour emits demo_start once then demo_aha (hour_read) once',
+    evs.length === 2 && evs[0][0] === 'demo_start' && evs[0][1].project_id === 'border-waits'
+    && evs[1][0] === 'demo_aha' && evs[1][1].project_id === 'border-waits' && evs[1][1].result === 'hour_read', evs);
+  await pSpy.context().close();
+}
+
 await b.close(); srv.close(); summary();

@@ -19,24 +19,28 @@
 <link rel="stylesheet" href="./spine.css">
 <link rel="stylesheet" href="./styles.css">
 <script src="./spine.js"></script>
+<script defer src="./telemetry.js"></script>
 <script type="module" src="./app.js"></script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","@id":"https://brettadams.ca/border-waits/#app","url":"https://brettadams.ca/border-waits/","name":"border-waits","description":"Border wait-time estimates from the Canadian and U.S. border agencies, collected on a schedule, tested, and queryable with SQL in your browser.","operatingSystem":"Any","browserRequirements":"Requires JavaScript for interaction","isAccessibleForFree":true,"image":"https://brettadams.ca/border-waits/og.png","author":{"@id":"https://brettadams.ca/#person"}}
+</script>
 </head>
-<body data-ba-world="border-waits">
+<body data-ba-world="border-waits" data-ba-page="demo-border-waits" data-ba-telemetry="none">
 
 <a class="ba-skip" href="#main">Skip to content</a>
 <nav class="ba-bar" aria-label="Brett Adams">
   <a class="ba-home" href="/#border-waits"><span aria-hidden="true">←</span> Brett Adams</a>
   <span class="ba-here">border-waits</span>
   <div class="ba-links">
-    <a href="/projects/border-waits/">Case study</a>
-    <a href="https://github.com/brettadams0/border-waits-pipeline">Source</a>
+    <a href="/projects/border-waits/" data-proof-dest="case" data-proof-slot="return">Case study</a>
+    <a href="https://github.com/brettadams0/border-waits-pipeline" data-proof-dest="source" data-proof-slot="return">Source</a>
     <a href="https://brettadams.ca/border-waits-pipeline/data/v1/">Data</a>
   </div>
   <details class="ba-more">
     <summary>Links</summary>
     <div>
-      <a href="/projects/border-waits/">Case study</a>
-      <a href="https://github.com/brettadams0/border-waits-pipeline">Source</a>
+      <a href="/projects/border-waits/" data-proof-dest="case" data-proof-slot="return">Case study</a>
+      <a href="https://github.com/brettadams0/border-waits-pipeline" data-proof-dest="source" data-proof-slot="return">Source</a>
       <a href="https://brettadams.ca/border-waits-pipeline/data/v1/">Data</a>
     </div>
   </details>
@@ -45,6 +49,7 @@
 <main id="main" class="wrap" tabindex="-1">
   <header class="hero">
     <h1>Which crossing reports the shortest wait?</h1>
+    <p class="lede">Compare current border wait estimates.</p>
     <div class="status-strip">
       <p class="live-badge" id="live-badge">Loading the latest readings…</p>
       <p class="note state"><span id="data-note" role="status"></span><span id="collecting"></span>
@@ -94,7 +99,7 @@
 
   <section class="block lanes-section" id="hours" aria-labelledby="hour-title" aria-busy="true">
     <div class="section-head">
-      <h2 id="hour-title">Typical wait by hour</h2>
+      <h2 id="hour-title">Reported waits by hour</h2>
       <p class="note" id="lanes-note">Road lanes: one strip per crossing, 24 local hours. Non-zero cells print the median wait in minutes; hatched cells have no readings. Select any hour to turn the clock.</p>
     </div>
     <div id="lanes" class="lanes"></div>
@@ -206,9 +211,22 @@
   <div class="wrap ba-next-inner">
     <div class="ba-next-nav">
       <a class="ba-next-link" href="/mcp-surface/">Next project: mcp-surface — Break a schema <span aria-hidden="true">→</span></a>
-      <a href="https://brettadams.ca/#contact">Contact</a>
+      <div class="ba-next-actions">
+        <a href="/projects/border-waits/" data-proof-dest="case" data-proof-slot="next">Read the pipeline case study</a>
+        <a href="https://brettadams.ca/#contact">Contact</a>
+      </div>
     </div>
-    <p class="ba-credits">Built by <a href="/">Brett Adams</a> · <a href="https://github.com/brettadams0/border-waits-pipeline">MIT-licensed source</a> · Data: CBSA and U.S. CBP · Contains information licensed under the <a href="https://open.canada.ca/en/open-government-licence-canada">Open Government Licence – Canada</a>.</p>
+    <p class="ba-credits">Built by <a href="/">Brett Adams</a> · <a href="https://github.com/brettadams0/border-waits-pipeline" data-proof-dest="source" data-proof-slot="next">MIT-licensed source</a> · Data: CBSA and U.S. CBP · Contains information licensed under the <a href="https://open.canada.ca/en/open-government-licence-canada">Open Government Licence – Canada</a>.</p>
+    <details class="ba-privacy" data-privacy-choices>
+      <summary>Privacy choices</summary>
+      <div class="ba-privacy-body">
+        <p data-consent-status>Analytics off.</p>
+        <div class="ba-privacy-actions">
+          <button type="button" class="quiet" data-consent-btn="granted" aria-pressed="false">Allow analytics</button>
+          <button type="button" class="quiet" data-consent-btn="denied" aria-pressed="true">Decline analytics</button>
+        </div>
+      </div>
+    </details>
   </div>
 </footer>
 </body>

@@ -15,6 +15,22 @@ const pad2 = (h) => String(h).padStart(2, '0');
 const fmtMin = (v) => Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10);
 let D = null;           // what is on screen: { manifest, summary, status, live, base, why }
 let sql = null;         // the SQL console module, once it has been asked for
+let demoStarted = false, demoAha = false;
+
+function trackEvent(event, props) {
+  try { window.baTelemetry?.track(event, props); } catch { /* telemetry is optional */ }
+}
+function recordStart() {
+  if (demoStarted) return;
+  demoStarted = true;
+  trackEvent('demo_start', { project_id: 'border-waits' });
+}
+function recordAha() {
+  if (demoAha) return;
+  recordStart();
+  demoAha = true;
+  trackEvent('demo_aha', { project_id: 'border-waits', result: 'hour_read' });
+}
 
 // DuckDB writes '2026-10-27 17:00:00+00'; Date wants '2026-10-27T17:00:00+00:00'.
 const toDate = (s) => new Date(String(s).replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00'));
@@ -328,7 +344,7 @@ const regionHasHistory = (g) => {
   return g.crossings.some((c) => featured.has(c.crossing_id) || D.summary.by_hour.some((r) => r.crossing_id === c.crossing_id));
 };
 
-function renderPick() {
+function renderPick(fromUser) {
   const s = D.summary, gs = regions();
   if (!gs.some((g) => g.id === pick.region)) pick.region = gs[0].id;
   const g = gs.find((x) => x.id === pick.region), who = DIRS.find((d) => d[0] === pick.dir)[2];
@@ -387,6 +403,7 @@ function renderPick() {
     $('pick-fresh').textContent = !D.live
       ? `Saved snapshot from ${clock(toDate(seenAt()))}: showing ${pad2(h)}:00 medians from the last ${gt.window_days} days. Nothing here is current.`
       : `Showing ${pad2(h)}:00 medians from the last ${gt.window_days} days (${gt.days_with_readings ?? '—'} days with readings). Drag to Now or select "Back to now" for the latest estimates.`;
+    if (fromUser && any) recordAha();
     return;
   }
 
@@ -548,9 +565,10 @@ async function start(want) {
   !live, live && !s.latest.length);
 }
 
-function setHour(h) {
+function setHour(h, fromUser) {
   pick.hour = h;
-  if (D) { renderPick(); syncLanesActive(); }
+  if (fromUser) recordStart();
+  if (D) { renderPick(fromUser); syncLanesActive(); }
 }
 
 $('retry').addEventListener('click', () => start());
@@ -561,18 +579,25 @@ $('pick').addEventListener('change', (e) => {
   const q = new URLSearchParams(location.search);
   q.set('to', pick.dir); q.set('region', pick.region);
   history.replaceState(null, '', `?${q}${location.hash}`);
-  if (D) { renderPick(); renderLanes(); }
+  recordStart();
+  if (D) { renderPick(true); renderLanes(); }
 });
-$('clock-slider').addEventListener('input', (e) => setHour(Number(e.target.value)));
+$('clock-slider').addEventListener('input', (e) => setHour(Number(e.target.value), true));
 $('clock-now').addEventListener('click', () => {
-  setHour(-1);
+  setHour(-1, true);
   $('clock-slider').focus();
 });
 $('lanes').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-h]');
   if (!b) return;
   setLaneTabindex(+b.dataset.row, +b.dataset.h);
-  setHour(+b.dataset.h);
+  setHour(+b.dataset.h, true);
+});
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('a[data-proof-dest]');
+  if (!a) return;
+  const destination = a.dataset.proofDest, slot = a.dataset.proofSlot;
+  if (destination && slot) trackEvent('proof_open', { project_id: 'border-waits', destination, slot });
 });
 $('lanes').addEventListener('keydown', (e) => {
   const b = e.target.closest('button[data-h]');
