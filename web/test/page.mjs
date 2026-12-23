@@ -642,6 +642,8 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
   const meta = await p.evaluate(() => {
     const ld = JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent);
     const privacy = document.querySelector('[data-privacy-choices]');
+    const allowBtn = privacy?.querySelector('[data-consent-btn="granted"]');
+    const declineBtn = privacy?.querySelector('[data-consent-btn="denied"]');
     return {
       hasAdapter: typeof window.baTelemetry?.track === 'function',
       enabled: window.baTelemetry?.enabled(),
@@ -649,15 +651,16 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
       ldUrl: ld.url,
       ldFree: ld.isAccessibleForFree,
       ldOffers: 'offers' in ld,
-      hasAllow: !!privacy?.querySelector('[data-consent-btn="granted"]'),
-      hasDecline: !!privacy?.querySelector('[data-consent-btn="denied"]'),
+      buttonsHidden: !!allowBtn?.hidden && !!declineBtn?.hidden,
       status: privacy?.querySelector('[data-consent-status]')?.textContent,
+      stored: window.localStorage.getItem('ba_telemetry_consent'),
       caseLink: !!document.querySelector('footer a[href="/projects/border-waits/"]'),
     };
   });
-  out('growth: real telemetry adapter defaults off, Privacy choices and case link present, WebApplication JSON-LD valid with no paid offer',
+  out('growth: real telemetry adapter with provider "none" hides consent buttons, shows honest status, stores nothing, and has valid WebApplication JSON-LD',
     meta.hasAdapter && meta.enabled === false && meta.ldType === 'WebApplication' && meta.ldUrl === 'https://brettadams.ca/border-waits/'
-    && meta.ldFree === true && !meta.ldOffers && meta.hasAllow && meta.hasDecline && /Analytics off/.test(meta.status || '') && meta.caseLink, meta);
+    && meta.ldFree === true && !meta.ldOffers && meta.buttonsHidden && meta.status === 'No analytics are running on this page.'
+    && meta.stored === null && meta.caseLink, meta);
   await p.context().close();
 
   // Verify demo_start -> demo_aha once on populated hour change (and not duplicated)

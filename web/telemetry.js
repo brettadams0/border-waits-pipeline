@@ -1,4 +1,4 @@
-/* ba-telemetry v1 */
+/* ba-telemetry v2 */
 (function () {
   'use strict';
 
@@ -10,7 +10,7 @@
   var config = null;
   var initialized = false;
   var providerLoaded = false;
-  var consent = readConsent();
+  var consent = 'denied';
 
   function isPrivacyBlocked() {
     try {
@@ -31,10 +31,16 @@
     }
   }
 
+  /** Whether this page has analytics to consent to: a provider with a key, off sensitive pages. */
+  function hasProvider() {
+    return !!config && config.provider !== 'none' && !!config.key && !isSensitiveLocation();
+  }
+
+  // Consent is saved for the provider it was given to ('granted:ga4'). A plain 'granted', which v1 could
+  // save on a page with no provider, or consent to another provider doesn't count.
   function readConsent() {
     try {
-      var v = window.localStorage.getItem(STORAGE_KEY);
-      return v === 'granted' ? 'granted' : 'denied';
+      return window.localStorage.getItem(STORAGE_KEY) === 'granted:' + config.provider ? 'granted' : 'denied';
     } catch (e) {
       return 'denied';
     }
@@ -42,7 +48,7 @@
 
   function writeConsent(choice) {
     try {
-      window.localStorage.setItem(STORAGE_KEY, choice);
+      window.localStorage.setItem(STORAGE_KEY, choice === 'granted' ? 'granted:' + config.provider : 'denied');
     } catch (e) {}
   }
 
@@ -178,11 +184,7 @@
   }
 
   function isEnabled() {
-    if (!initialized || !config) return false;
-    if (config.provider === 'none' || !config.key) return false;
-    if (consent !== 'granted') return false;
-    if (isPrivacyBlocked() || isSensitiveLocation()) return false;
-    return true;
+    return hasProvider() && consent === 'granted' && !isPrivacyBlocked();
   }
 
   function expireCookie(name) {
@@ -317,8 +319,16 @@
     else if (config.provider === 'clarity') loadClarity();
   }
 
+  // Inline display as well as hidden, because a page's button styles can override hidden.
+  function show(el, visible) {
+    if (!el) return;
+    el.hidden = !visible;
+    el.style.display = visible ? '' : 'none';
+  }
+
   function syncUi() {
     var roots = document.querySelectorAll('[data-privacy-choices]');
+    var available = hasProvider();
     var blocked = isPrivacyBlocked();
     var on = isEnabled();
     for (var i = 0; i < roots.length; i++) {
@@ -326,6 +336,8 @@
       var allow = r.querySelector('[data-consent-btn="granted"]');
       var decline = r.querySelector('[data-consent-btn="denied"]');
       var status = r.querySelector('[data-consent-status]');
+      show(allow, available);
+      show(decline, available);
       if (allow) {
         allow.disabled = blocked;
         allow.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -334,11 +346,13 @@
         decline.setAttribute('aria-pressed', !on ? 'true' : 'false');
       }
       if (status) {
-        status.textContent = blocked
-          ? 'Analytics off (browser privacy signal active).'
-          : on
-            ? 'Analytics on for this site.'
-            : 'Analytics off.';
+        status.textContent = !available
+          ? 'No analytics are running on this page.'
+          : blocked
+            ? 'Analytics off (browser privacy signal active).'
+            : on
+              ? 'Analytics on for this site.'
+              : 'Analytics off.';
       }
     }
   }
@@ -360,6 +374,7 @@
 
   function setConsent(choice) {
     if (choice !== 'granted' && choice !== 'denied') return;
+    if (!hasProvider()) return; // nothing to consent to, so nothing is stored
     var wasLoaded = providerLoaded;
     consent = choice;
     writeConsent(choice);
