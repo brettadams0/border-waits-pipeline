@@ -709,4 +709,40 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
   await pSpy.context().close();
 }
 
+// ---------- Load layout stability (CLS <= 0.1 at 1440 and 390, local and 1.6 Mbps throttled) ----------
+for (const { w, h, throttle, scheme } of [
+  { w: 1440, h: 900, throttle: false, scheme: 'light' },
+  { w: 1440, h: 900, throttle: true, scheme: 'light' },
+  { w: 390, h: 844, throttle: false, scheme: 'light' },
+  { w: 390, h: 844, throttle: true, scheme: 'dark' },
+]) {
+  const ctx = await b.newContext({ viewport: { width: w, height: h }, colorScheme: scheme });
+  const p = await ctx.newPage();
+  await p.clock.install({ time: new Date(T0) });
+  await p.addInitScript(() => {
+    window.__cls = 0;
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) if (!e.hadRecentInput) window.__cls += e.value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  if (throttle) {
+    const cdp = await ctx.newCDPSession(p);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false, latency: 150,
+      downloadThroughput: Math.floor((1.6 * 1024 * 1024) / 8),
+      uploadThroughput: Math.floor((750 * 1024) / 8),
+    });
+  }
+  await p.goto(srv.url, { waitUntil: 'load' });
+  await p.waitForFunction(() => document.getElementById('pick')?.getAttribute('aria-busy') === 'false', null, { timeout: 20000 });
+  const r = await p.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+    return { cls: +window.__cls.toFixed(4), sw: document.documentElement.scrollWidth, iw: window.innerWidth };
+  });
+  out(`cls w${w} ${throttle ? '1.6Mbps' : 'local'} ${scheme}: CLS <= 0.1 with zero overflow`, r.cls <= 0.1 && r.sw === r.iw, r);
+  await ctx.close();
+}
+
 await b.close(); srv.close(); summary();
