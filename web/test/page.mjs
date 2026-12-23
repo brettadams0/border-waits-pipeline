@@ -556,24 +556,48 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     axis.length === 5 && axis.every((a) => Math.abs(a.top - axis[0].top) <= 2) && axis[3].right <= axis[4].left, axis);
   await pAxis.context().close();
 
-  // Mobile lane cells at 390 and 320: four-character medians (22.5, 12.5) stay separate with exact values in labels
+  // Mobile lane cells at 390 and 320: four-character medians (22.5, 12.5) and two-digit (10) fit cleanly inside their cells
   for (const w of [390, 320]) {
     const pMob = await open(w, { routes: live((m, s) => {
       const c0 = s.crossings[0].crossing_id;
-      s.by_hour = s.by_hour.filter((r) => !(r.crossing_id === c0 && r.direction === 'to_canada' && r.lane === 'travellers' && (r.local_hour === 14 || r.local_hour === 15)));
+      s.by_hour = s.by_hour.filter((r) => !(r.crossing_id === c0 && r.direction === 'to_canada' && r.lane === 'travellers' && (r.local_hour === 13 || r.local_hour === 14 || r.local_hour === 15)));
       s.by_hour.push(
+        { crossing_id: c0, direction: 'to_canada', lane: 'travellers', local_hour: 13, n: 6, days: 6, valid_days: 6, median_delay_min: 10, p90_delay_min: 15 },
         { crossing_id: c0, direction: 'to_canada', lane: 'travellers', local_hour: 14, n: 6, days: 6, valid_days: 6, median_delay_min: 22.5, p90_delay_min: 30 },
         { crossing_id: c0, direction: 'to_canada', lane: 'travellers', local_hour: 15, n: 6, days: 6, valid_days: 6, median_delay_min: 12.5, p90_delay_min: 20 }
       );
     }) });
     await pMob.settle();
-    const cells = await pMob.evaluate(() => [14, 15].map((h) => {
+    const cells = await pMob.evaluate(() => [13, 14, 15].map((h) => {
       const b = document.querySelector(`#lanes .lane-cell[data-row="0"][data-h="${h}"]`);
-      return { h, overflow: b.scrollWidth > b.clientWidth, label: b.getAttribute('aria-label'), text: b.innerText.trim() };
+      const span = b.querySelector('.lane-short');
+      const r = document.createRange(); r.selectNodeContents(span);
+      const textW = Math.round(r.getBoundingClientRect().width * 10) / 10;
+      return { h, clientW: b.clientWidth, textW, overflow: b.scrollWidth > b.clientWidth, label: b.getAttribute('aria-label'), text: b.innerText.trim() };
     }));
-    out(`lanes w${w}: 22.5 and 12.5 cells do not overflow or collide, exact decimals kept in label`,
-      cells.every((c) => !c.overflow) && /22\.5 min/.test(cells[0].label) && /12\.5 min/.test(cells[1].label), cells);
+    out(`lanes w${w}: 10, 22.5 and 12.5 cell text fits with margin inside cell box, exact decimals kept in label`,
+      cells.every((c) => !c.overflow && c.textW <= c.clientW - 2) && /22\.5 min/.test(cells[1].label) && /12\.5 min/.test(cells[2].label), cells);
     await pMob.context().close();
+  }
+
+  // Target sizes >= 44px at 1440, 390, and 320: Heading/Region radios, footer links, and Chart row buttons
+  for (const w of [1440, 390, 320]) {
+    const pTgt = await open(w);
+    await pTgt.settle();
+    const sizes = await pTgt.evaluate(() => {
+      const check = (sel) => [...document.querySelectorAll(sel)].map((el) => ({
+        text: el.textContent.trim().slice(0, 30), h: Math.round(el.getBoundingClientRect().height * 10) / 10,
+      }));
+      return {
+        radios: check('#pick-to span, #pick-region span'),
+        footer: check('.ba-next-link, .ba-next-actions a'),
+        heat: check('#heat button'),
+      };
+    });
+    const bad = [...sizes.radios, ...sizes.footer, ...sizes.heat].filter((x) => x.h < 43.5);
+    out(`targets w${w}: Heading/Region radios, footer links and Chart row buttons are all >= 44 px tall`,
+      sizes.radios.length >= 4 && sizes.footer.length === 3 && sizes.heat.length === 12 && bad.length === 0, { bad, counts: { r: sizes.radios.length, f: sizes.footer.length, h: sizes.heat.length } });
+    await pTgt.context().close();
   }
 
   // No-JS state: hides "Loading..." and non-working controls, keeps message and case-study link

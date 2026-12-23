@@ -176,7 +176,7 @@ function renderLanes() {
   if (laneFocus.row >= s.crossings.length) laneFocus.row = 0;
   if ($('lanes-note')) {
     $('lanes-note').textContent = hasHistory
-      ? 'Road lanes: one strip per crossing, 24 local hours. Non-zero cells print the median wait in minutes; hatched cells have no readings. Select any hour to turn the clock.'
+      ? 'Road lanes: one strip per crossing, 24 local hours. Non-zero cells print the median wait in minutes (rounded to whole minutes on narrow screens; select a cell for exact values); hatched cells have no readings.'
       : `Road lanes show Windsor–Detroit hourly history (not published for ${g.name}). Switch Region to Windsor–Detroit to turn the clock.`;
   }
   const by = new Map(s.by_hour.filter((r) => r.direction === dir && r.lane === 'travellers').map((r) => [`${r.crossing_id}|${r.local_hour}`, r]));
