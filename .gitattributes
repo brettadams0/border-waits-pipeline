@@ -1,0 +1,2 @@
+web/vendor/duckdb/*.js text eol=lf
+web/vendor/duckdb/*.mjs text eol=lf

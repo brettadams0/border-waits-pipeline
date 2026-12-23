@@ -170,28 +170,40 @@ function syncLanesActive() {
 
 function renderLanes() {
   const s = D.summary, dir = pick.dir, dirLabel = DIRS.find((d) => d[0] === dir)[1];
+  const gs = regions(), g = gs.find((x) => x.id === pick.region) || gs[0];
+  const hasHistory = regionHasHistory(g);
   const hadFocus = !!document.activeElement?.closest?.('#lanes');
   if (laneFocus.row >= s.crossings.length) laneFocus.row = 0;
+  if ($('lanes-note')) {
+    $('lanes-note').textContent = hasHistory
+      ? 'Road lanes: one strip per crossing, 24 local hours. Non-zero cells print the median wait in minutes; hatched cells have no readings. Select any hour to turn the clock.'
+      : `Road lanes show Windsor–Detroit hourly history (not published for ${g.name}). Switch Region to Windsor–Detroit to turn the clock.`;
+  }
   const by = new Map(s.by_hour.filter((r) => r.direction === dir && r.lane === 'travellers').map((r) => [`${r.crossing_id}|${r.local_hour}`, r]));
   const stepOf = (v) => v === 0 ? 's0' : v <= 10 ? 's1' : v <= 30 ? 's2' : 's3';
+  const dis = hasHistory ? '' : ' disabled';
   const rows = s.crossings.map((c, rowIdx) => {
     const cells = Array.from({ length: 24 }, (_, h) => {
       const r = by.get(`${c.crossing_id}|${h}`);
       const has = r && r.n > 0 && r.median_delay_min != null;
-      const on = pick.hour === h;
-      const ti = rowIdx === laneFocus.row && h === laneFocus.h ? 0 : -1;
+      const on = hasHistory && pick.hour === h;
+      const ti = hasHistory && rowIdx === laneFocus.row && h === laneFocus.h ? 0 : -1;
       if (!has) {
-        return `<button type="button" class="lane-cell sno${on ? ' active' : ''}" data-row="${rowIdx}" data-h="${h}" tabindex="${ti}" aria-pressed="${on}" aria-label="${esc(c.display_name)}, ${pad2(h)}:00: no readings" title="${pad2(h)}:00: no readings"></button>`;
+        return `<button type="button" class="lane-cell sno${on ? ' active' : ''}" data-row="${rowIdx}" data-h="${h}" tabindex="${ti}" aria-pressed="${on}" aria-label="${esc(c.display_name)}, ${pad2(h)}:00: no readings" title="${pad2(h)}:00: no readings"${dis}></button>`;
       }
-      const v = r.median_delay_min, txt = v > 0 ? fmtMin(v) : '';
+      const v = r.median_delay_min, rounded = Math.round(v);
+      const valHtml = v > 0
+        ? `<span class="lane-full">${esc(fmtMin(v))}</span><span class="lane-short" aria-hidden="true">${esc(String(rounded))}</span>`
+        : '';
       const few = r.n < 5 ? ', few readings' : '';
+      const approx = rounded !== v ? `, shown as ${rounded}` : '';
       const tip = `${pad2(h)}:00: median ${fmtMin(v)} min · ${r.n} ${r.n === 1 ? 'reading' : 'readings'}${r.n < 5 ? ' · few readings' : ''}`;
-      return `<button type="button" class="lane-cell ${stepOf(v)}${on ? ' active' : ''}" data-row="${rowIdx}" data-h="${h}" tabindex="${ti}" aria-pressed="${on}" aria-label="${esc(c.display_name)}, ${pad2(h)}:00: median ${fmtMin(v)} min (${r.n} ${r.n === 1 ? 'reading' : 'readings'}${few})" title="${esc(tip)}">${esc(txt)}</button>`;
+      return `<button type="button" class="lane-cell ${stepOf(v)}${on ? ' active' : ''}" data-row="${rowIdx}" data-h="${h}" tabindex="${ti}" aria-pressed="${on}" aria-label="${esc(c.display_name)}, ${pad2(h)}:00: median ${fmtMin(v)} min${approx} (${r.n} ${r.n === 1 ? 'reading' : 'readings'}${few})" title="${esc(tip)}"${dis}>${valHtml}</button>`;
     }).join('');
     return `<div class="lane-row"><div class="lane-head"><h3>${esc(c.display_name)}</h3><span>${esc(dirLabel)} · travellers</span></div><div class="lane-strip" role="group" aria-label="${esc(c.display_name)}, ${esc(dirLabel)}, travellers, 24 hours">${cells}</div></div>`;
   }).join('');
   $('lanes').innerHTML = rows + '<div class="lane-hours" aria-hidden="true"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>';
-  if (hadFocus) $('lanes').querySelector(`.lane-cell[data-row="${laneFocus.row}"][data-h="${laneFocus.h}"]`)?.focus();
+  if (hadFocus && hasHistory) $('lanes').querySelector(`.lane-cell[data-row="${laneFocus.row}"][data-h="${laneFocus.h}"]`)?.focus();
 }
 
 // Every series at once: a row of 24 squares per lane, brighter for a longer median. A square is left
@@ -394,7 +406,7 @@ function renderPick(fromUser) {
       }
       const v = c.r.median_delay_min, n = c.r.n, delayed = v > 0, few = n < 5;
       const tags = [!D.live && 'saved', few && 'few readings'].filter(Boolean);
-      const sample = `${pad2(h)}:00 · median of ${n} ${n === 1 ? 'reading' : 'readings'}${few ? ' · few readings' : ''}`;
+      const sample = `${pad2(h)}:00 · median of ${n} ${n === 1 ? 'reading' : 'readings'}`;
       const comTxt = c.hasCom ? `${fmtMin(c.com.median_delay_min)} min (median of ${c.com.n})` : 'No readings';
       return `<li class="card num${delayed ? ' delayed' : ''}"><h3>${esc(c.name)}</h3>` +
         `<p class="v"><b>${signMarkup('num', `${fmtMin(v)} min`)}</b>${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</p>` +
@@ -589,7 +601,7 @@ $('clock-now').addEventListener('click', () => {
 });
 $('lanes').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-h]');
-  if (!b) return;
+  if (!b || b.disabled) return;
   setLaneTabindex(+b.dataset.row, +b.dataset.h);
   setHour(+b.dataset.h, true);
 });
@@ -601,7 +613,7 @@ document.addEventListener('click', (e) => {
 });
 $('lanes').addEventListener('keydown', (e) => {
   const b = e.target.closest('button[data-h]');
-  if (!b || !D) return;
+  if (!b || b.disabled || !D) return;
   const rows = D.summary.crossings.length;
   let row = +b.dataset.row, h = +b.dataset.h;
   if (e.key === 'ArrowRight') h = Math.min(23, h + 1);

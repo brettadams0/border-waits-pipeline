@@ -488,7 +488,7 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
       const expectedV = `${fmt(r.median_delay_min)} min`;
       const expectedSample = `${String(h).padStart(2, '0')}:00 · median of ${r.n} ${r.n === 1 ? 'reading' : 'readings'}`;
       const fewOk = r.n < 5 ? card.tags.includes('few readings') : !card.tags.includes('few readings');
-      return card.v === expectedV && card.when.startsWith(expectedSample) && card.delayed === (r.median_delay_min > 0) && fewOk;
+      return card.v === expectedV && card.when === expectedSample && card.delayed === (r.median_delay_min > 0) && fewOk;
     });
     comparisons.push({ h, ok, cards: s.cards });
   }
@@ -530,17 +530,66 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     && afterLane.val === '12' && !afterLane.backHidden, { laneInfo, afterKey, afterLane: afterLane.val });
   await p.context().close();
 
-  // Finding 1: Niagara has no published hourly history -> clock is disabled and says so, never false "No readings"
+  // Finding 1: Niagara has no published hourly history -> clock and lane cells are disabled and say so, never false "No readings"
   const pNiagara = await open(1440, { height: 900, query: '?region=niagara' });
   await pNiagara.settle();
   const niagaraState = await pNiagara.evaluate(() => ({
     disabled: document.getElementById('clock-slider').disabled,
     readout: document.getElementById('clock-readout').textContent,
+    lanesNote: document.getElementById('lanes-note').textContent,
+    lanesAllDisabled: [...document.querySelectorAll('#lanes .lane-cell')].every((b) => b.disabled),
     values: [...document.querySelectorAll('#pick-cards .card .v b')].map((b) => b.textContent),
   }));
-  out('clock: Niagara disables the clock and explains hourly history is Windsor–Detroit only (never false "No readings")',
-    niagaraState.disabled && /isn't published for Niagara/i.test(niagaraState.readout) && niagaraState.values.every((v) => v !== 'No readings'), niagaraState);
+  out('clock: Niagara disables the clock and lane cells and explains hourly history is Windsor–Detroit only (never false "No readings")',
+    niagaraState.disabled && niagaraState.lanesAllDisabled && /isn't published for Niagara/i.test(niagaraState.readout)
+    && /not published for Niagara/i.test(niagaraState.lanesNote) && niagaraState.values.every((v) => v !== 'No readings'), niagaraState);
   await pNiagara.context().close();
+
+  // Lane axis labels at 1440: all 5 on one line, 18:00 and 23:00 do not overlap
+  const pAxis = await open(1440, { height: 900 });
+  await pAxis.settle();
+  const axis = await pAxis.evaluate(() => [...document.querySelectorAll('#lanes .lane-hours span')].map((s) => {
+    const r = s.getBoundingClientRect();
+    return { text: s.textContent, top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right) };
+  }));
+  out('lanes: 18:00 and 23:00 axis labels stay on one line with no overlap at 1440',
+    axis.length === 5 && axis.every((a) => Math.abs(a.top - axis[0].top) <= 2) && axis[3].right <= axis[4].left, axis);
+  await pAxis.context().close();
+
+  // Mobile lane cells at 390 and 320: four-character medians (22.5, 12.5) stay separate with exact values in labels
+  for (const w of [390, 320]) {
+    const pMob = await open(w, { routes: live((m, s) => {
+      const c0 = s.crossings[0].crossing_id;
+      s.by_hour = s.by_hour.filter((r) => !(r.crossing_id === c0 && r.direction === 'to_canada' && r.lane === 'travellers' && (r.local_hour === 14 || r.local_hour === 15)));
+      s.by_hour.push(
+        { crossing_id: c0, direction: 'to_canada', lane: 'travellers', local_hour: 14, n: 6, days: 6, valid_days: 6, median_delay_min: 22.5, p90_delay_min: 30 },
+        { crossing_id: c0, direction: 'to_canada', lane: 'travellers', local_hour: 15, n: 6, days: 6, valid_days: 6, median_delay_min: 12.5, p90_delay_min: 20 }
+      );
+    }) });
+    await pMob.settle();
+    const cells = await pMob.evaluate(() => [14, 15].map((h) => {
+      const b = document.querySelector(`#lanes .lane-cell[data-row="0"][data-h="${h}"]`);
+      return { h, overflow: b.scrollWidth > b.clientWidth, label: b.getAttribute('aria-label'), text: b.innerText.trim() };
+    }));
+    out(`lanes w${w}: 22.5 and 12.5 cells do not overflow or collide, exact decimals kept in label`,
+      cells.every((c) => !c.overflow) && /22\.5 min/.test(cells[0].label) && /12\.5 min/.test(cells[1].label), cells);
+    await pMob.context().close();
+  }
+
+  // No-JS state: hides "Loading..." and non-working controls, keeps message and case-study link
+  {
+    const ctxNoJs = await b.newContext({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false });
+    const pNoJs = await ctxNoJs.newPage();
+    await pNoJs.goto(srv.url, { waitUntil: 'load' });
+    const nojs = await pNoJs.evaluate(() => ({
+      text: document.body.innerText,
+      visibleControls: [...document.querySelectorAll('main input, main select, main button')].filter((e) => e.offsetParent !== null).length,
+      hasLink: !!document.querySelector('.noscript-sign a[href="/projects/border-waits/"]'),
+    }));
+    out('no-JS: hides Loading placeholders and non-working controls while keeping message and case-study link',
+      !/Loading/i.test(nojs.text) && nojs.visibleControls === 0 && nojs.hasLink && /Live readings need JavaScript/.test(nojs.text), { visibleControls: nojs.visibleControls, hasLink: nojs.hasLink });
+    await ctxNoJs.close();
+  }
 
   // Finding 4: on the saved snapshot, choosing an hour keeps the "saved" labels on every card
   const pSavedClock = await open(1440, { height: 900, routes: { [LIVE + '**']: (r) => r.abort() } });

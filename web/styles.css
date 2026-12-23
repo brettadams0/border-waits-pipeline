@@ -498,6 +498,7 @@ button:disabled, button:disabled:hover {
   min-height: 40px;
   min-width: 0;
   padding: 2px 1px;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -509,8 +510,14 @@ button:disabled, button:disabled:hover {
   color: var(--ba-text);
   cursor: pointer;
 }
+.lane-cell .lane-short { display: none; }
 .lane-cell:hover { opacity: 0.88; }
 .lane-cell:active { transform: scale(0.98); }
+.lane-cell:disabled, .lane-cell:disabled:hover {
+  opacity: 0.72;
+  cursor: not-allowed;
+  transform: none;
+}
 /* Four steps of median delay: 0, 1–10, 11–30, >30 min. Amber only when delay > 0. */
 .lane-cell.s0 {
   background: var(--ba-bg);
@@ -559,7 +566,7 @@ button:disabled, button:disabled:hover {
 .lane-hours span:nth-child(1) { grid-column: 1 / 4; }
 .lane-hours span:nth-child(2) { grid-column: 7 / 10; }
 .lane-hours span:nth-child(3) { grid-column: 13 / 16; }
-.lane-hours span:nth-child(4) { grid-column: 19 / 22; }
+.lane-hours span:nth-child(4) { grid-column: 19 / 21; }
 .lane-hours span:nth-child(5) { grid-column: 21 / 25; text-align: right; }
 
 .lanes-legend {
@@ -1079,10 +1086,16 @@ textarea {
 
   .clock-bar { padding: var(--ba-s12) var(--ba-s16); }
 
-  /* Mobile road lanes: 12 cells per row (2 rows of 12 hours) */
+  /* Mobile road lanes: 12 cells per row (2 rows of 12 hours), compact rounded integer so values stay separate */
   .lane-strip {
     grid-template-columns: repeat(12, minmax(0, 1fr));
   }
+  .lane-cell {
+    padding: 0;
+    font: 700 var(--ba-fs-14)/1 var(--ba-display);
+  }
+  .lane-cell .lane-full { display: none; }
+  .lane-cell .lane-short { display: inline; }
   .lane-hours { display: none; }
 
   .heat button { grid-template-columns: 1fr; min-height: 44px; }
