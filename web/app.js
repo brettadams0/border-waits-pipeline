@@ -11,8 +11,26 @@ const DIRS = [['to_canada', 'To Canada', 'CBSA'], ['to_us', 'To the US', 'U.S. C
 const LANES = ['travellers', 'commercial'];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pad2 = (h) => String(h).padStart(2, '0');
+const fmtMin = (v) => Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10);
 let D = null;           // what is on screen: { manifest, summary, status, live, base, why }
 let sql = null;         // the SQL console module, once it has been asked for
+let demoStarted = false, demoAha = false;
+
+function trackEvent(event, props) {
+  try { window.baTelemetry?.track(event, props); } catch { /* telemetry is optional */ }
+}
+function recordStart() {
+  if (demoStarted) return;
+  demoStarted = true;
+  trackEvent('demo_start', { project_id: 'border-waits' });
+}
+function recordAha() {
+  if (demoAha) return;
+  recordStart();
+  demoAha = true;
+  trackEvent('demo_aha', { project_id: 'border-waits', result: 'hour_read' });
+}
 
 // DuckDB writes '2026-10-27 17:00:00+00'; Date wants '2026-10-27T17:00:00+00:00'.
 const toDate = (s) => new Date(String(s).replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00'));
@@ -129,8 +147,67 @@ function renderMap(latest) {
 const gates = () => ({ window_days: 14, min_days_point: 3, min_days_solid: 7, min_days_band: 14, ...D.summary.chart });
 const daysOf = (r) => r ? r.valid_days ?? r.days : 0;
 
+// Road lanes chart: one strip per crossing for the active direction (travellers lane), 24 hourly cells
+// in four steps of median delay (0, 1–10, 11–30, >30 min). Non-zero cells print their number;
+// cells without data are hatched. Uses roving tabindex (one tab stop + arrow keys) and updates
+// active state in place so keyboard activation never drops focus.
+let laneFocus = { row: 0, h: 0 };
+
+function setLaneTabindex(row, h) {
+  laneFocus = { row, h };
+  for (const b of $('lanes').querySelectorAll('.lane-cell')) {
+    b.tabIndex = +b.dataset.row === row && +b.dataset.h === h ? 0 : -1;
+  }
+}
+
+function syncLanesActive() {
+  for (const b of $('lanes').querySelectorAll('.lane-cell')) {
+    const on = pick.hour === +b.dataset.h;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+}
+
+function renderLanes() {
+  const s = D.summary, dir = pick.dir, dirLabel = DIRS.find((d) => d[0] === dir)[1];
+  const gs = regions(), g = gs.find((x) => x.id === pick.region) || gs[0];
+  const hasHistory = regionHasHistory(g);
+  const hadFocus = !!document.activeElement?.closest?.('#lanes');
+  if (laneFocus.row >= s.crossings.length) laneFocus.row = 0;
+  if ($('lanes-note')) {
+    $('lanes-note').textContent = hasHistory
+      ? 'Road lanes: one strip per crossing, 24 local hours. Non-zero cells print the median wait in minutes (rounded to whole minutes on narrow screens; select a cell for exact values); hatched cells have no readings.'
+      : `Road lanes show Windsor–Detroit hourly history (not published for ${g.name}). Switch Region to Windsor–Detroit to turn the clock.`;
+  }
+  const by = new Map(s.by_hour.filter((r) => r.direction === dir && r.lane === 'travellers').map((r) => [`${r.crossing_id}|${r.local_hour}`, r]));
+  const stepOf = (v) => v === 0 ? 's0' : v <= 10 ? 's1' : v <= 30 ? 's2' : 's3';
+  const dis = hasHistory ? '' : ' disabled';
+  const rows = s.crossings.map((c, rowIdx) => {
+    const cells = Array.from({ length: 24 }, (_, h) => {
+      const r = by.get(`${c.crossing_id}|${h}`);
+      const has = r && r.n > 0 && r.median_delay_min != null;
+      const on = hasHistory && pick.hour === h;
+      const ti = hasHistory && rowIdx === laneFocus.row && h === laneFocus.h ? 0 : -1;
+      if (!has) {
+        return `<button type="button" class="lane-cell sno${on ? ' active' : ''}" data-row="${rowIdx}" data-h="${h}" tabindex="${ti}" aria-pressed="${on}" aria-label="${esc(c.display_name)}, ${pad2(h)}:00: no readings" title="${pad2(h)}:00: no readings"${dis}></button>`;
+      }
+      const v = r.median_delay_min, rounded = Math.round(v);
+      const valHtml = v > 0
+        ? `<span class="lane-full">${esc(fmtMin(v))}</span><span class="lane-short" aria-hidden="true">${esc(String(rounded))}</span>`
+        : '';
+      const few = r.n < 5 ? ', few readings' : '';
+      const approx = rounded !== v ? `, shown as ${rounded}` : '';
+      const tip = `${pad2(h)}:00: median ${fmtMin(v)} min · ${r.n} ${r.n === 1 ? 'reading' : 'readings'}${r.n < 5 ? ' · few readings' : ''}`;
+      return `<button type="button" class="lane-cell ${stepOf(v)}${on ? ' active' : ''}" data-row="${rowIdx}" data-h="${h}" tabindex="${ti}" aria-pressed="${on}" aria-label="${esc(c.display_name)}, ${pad2(h)}:00: median ${fmtMin(v)} min${approx} (${r.n} ${r.n === 1 ? 'reading' : 'readings'}${few})" title="${esc(tip)}"${dis}>${valHtml}</button>`;
+    }).join('');
+    return `<div class="lane-row"><div class="lane-head"><h3>${esc(c.display_name)}</h3><span>${esc(dirLabel)} · travellers</span></div><div class="lane-strip" role="group" aria-label="${esc(c.display_name)}, ${esc(dirLabel)}, travellers, 24 hours">${cells}</div></div>`;
+  }).join('');
+  $('lanes').innerHTML = rows + '<div class="lane-hours" aria-hidden="true"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>';
+  if (hadFocus && hasHistory) $('lanes').querySelector(`.lane-cell[data-row="${laneFocus.row}"][data-h="${laneFocus.h}"]`)?.focus();
+}
+
 // Every series at once: a row of 24 squares per lane, brighter for a longer median. A square is left
-// empty where the hour has too few days. Choosing a row charts that series below.
+// hatched where the hour has too few days. Choosing a row charts that series below.
 function renderHeat() {
   const s = D.summary, g = gates(), by = new Map(s.by_hour.map((r) => [`${r.crossing_id}|${r.direction}|${r.lane}|${r.local_hour}`, r]));
   const ok = (r) => r && r.median_delay_min != null && daysOf(r) >= g.min_days_point;
@@ -141,12 +218,13 @@ function renderHeat() {
     return `<button type="button" data-k="${esc(k)}" aria-pressed="${k === cur}" aria-label="Chart ${esc(c.display_name)}, ${label}, ${l}"><span>${label} · ${l}</span><span class="cells">` +
       Array.from({ length: 24 }, (_, h) => {
         const r = by.get(`${k}|${h}`);
-        return ok(r) ? `<i data-p="${(22 + 78 * r.median_delay_min / max).toFixed(0)}" title="${h}:00: median ${r.median_delay_min} min over ${daysOf(r)} days"></i>`
-          : `<i class="no" title="${h}:00: too few days yet"></i>`;
+        if (!ok(r)) return `<i class="no" title="${h}:00: too few days yet"></i>`;
+        if (r.median_delay_min === 0) return `<i class="z" title="${h}:00: median 0 min over ${daysOf(r)} days"></i>`;
+        return `<i data-p="${(30 + 70 * r.median_delay_min / max).toFixed(0)}" title="${h}:00: median ${r.median_delay_min} min over ${daysOf(r)} days"></i>`;
       }).join('') + '</span></button>';
   }).join('')).join('')).join('') +
     `<p class="scale"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>23:00</span></p>
-    <p class="note"><i data-p="22"></i> no delay <i data-p="61"></i> ${Math.round(max / 2)} min <i data-p="100"></i> ${Math.round(max)} min <i class="no"></i> under ${g.min_days_point} days of estimates</p>`;
+    <p class="note"><i class="z"></i> 0 min <i data-p="65"></i> ${Math.round(max / 2)} min <i data-p="100"></i> ${Math.round(max)} min <i class="no"></i> under ${g.min_days_point} days of estimates</p>`;
 }
 
 function renderChart() {
@@ -156,7 +234,7 @@ function renderChart() {
   const days = (h) => daysOf(by.get(h));
   const hours = [...Array(24).keys()], at = (min) => hours.filter((h) => days(h) >= min);
   // drawn at the box's real width, so the labels keep their size on a phone
-  const W = Math.max(220, $('chart').clientWidth), H = 240, L = 30, R = 12, T = 12, B = 26;
+  const W = Math.max(220, $('chart').clientWidth), H = 240, L = 34, R = 14, T = 14, B = 28;
   const max = Math.max(10, ...at(g.min_days_point).map((h) => by.get(h)[days(h) >= g.min_days_band ? 'p90_delay_min' : 'median_delay_min']));
   const x = (h) => +(L + h / 23 * (W - L - R)).toFixed(1), y = (v) => +(H - B - v / max * (H - T - B)).toFixed(1);
   const pt = (h, k) => `${x(h)},${y(by.get(h)[k])}`;
@@ -180,7 +258,10 @@ function renderChart() {
   $('chart-days').textContent = `The median of the estimates published in each local hour over the last ${g.window_days} days` +
     `${g.days_with_readings != null ? `, ${g.days_with_readings} of which have readings` : ''}. The shaded band reaches the 90th percentile where an hour has ${g.min_days_band} days. ` +
     'These are display rules for how much history a point rests on, not confidence levels.';
-  $('hour-table').caption.textContent = `Median and 90th percentile wait by local hour over the last ${g.window_days} days.`;
+  const cxName = s.crossings.find((c) => c.crossing_id === cx)?.display_name || cx;
+  const dirLabel = DIRS.find((d) => d[0] === dir)?.[1] || dir;
+  if ($('hours-values-summary')) $('hours-values-summary').textContent = `Show values: ${cxName} · ${dirLabel} · ${lane}`;
+  $('hour-table').caption.textContent = `${cxName} (${dirLabel}, ${lane}): median and 90th percentile wait by local hour over the last ${g.window_days} days.`;
   $('hour-table').tBodies[0].innerHTML = hours.map((h) => {
     const r = by.get(h), d = days(h);
     return `<tr><th scope="row">${h}:00</th>${d < g.min_days_point ? '<td colspan="2" class="none">too few days yet</td>'
@@ -222,10 +303,10 @@ $('chart').addEventListener('keydown', (e) => {
   if (keys[e.key] != null) readHour(keys[e.key]);
 });
 
-// ---------- Which crossing? The first screen's question, answered from the latest estimates ----------
+// ---------- Which crossing? The first screen's question, answered from latest estimates or 24-hour clock ----------
 // One direction and one region at a time; the travellers lane is compared, commercial is shown beside it.
 // A "lowest" pick needs live data, a recent collection and fresh estimates from all but at most one crossing.
-const pick = { dir: 'to_canada', region: 'windsor_detroit' };
+const pick = { dir: 'to_canada', region: 'windsor_detroit', hour: -1 };
 {
   const q = new URLSearchParams(location.search);
   if (DIRS.some((d) => d[0] === q.get('to'))) pick.dir = q.get('to');
@@ -238,9 +319,14 @@ const updatedAt = (r) => {
   const at = r.source_updated_at && toDate(r.source_updated_at), seen = toDate(r.observed_at || D.manifest.generated_at);
   return { t: at && at < seen ? at : seen, stamped: !!at };
 };
-const words = (r) => !r ? ['missing', 'No data'] : r.is_open === false ? ['closed', 'Closed'] : r.delay_min == null
-  ? ['none', /pending/i.test(r.status_raw) ? 'Update pending' : /n\/a|not app/i.test(r.status_raw) ? 'Not applicable' : 'No estimate']
-  : ['num', r.delay_min ? `${r.delay_min} min` : 'No delay'];
+const words = (r) => !r ? ['missing', 'No data', false] : r.is_open === false ? ['closed', 'Closed', false] : r.delay_min == null
+  ? ['none', /pending/i.test(r.status_raw) ? 'Update pending' : /n\/a|not app/i.test(r.status_raw) ? 'Not applicable' : 'No estimate', false]
+  : ['num', `${fmtMin(r.delay_min)} min`, r.delay_min > 0];
+const signMarkup = (kind, label) => {
+  if (kind !== 'num') return esc(label);
+  const [n] = label.split(' ');
+  return `${esc(n)}<span class="unit"> min</span>`;
+};
 const list = (names) => names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 function verdict(cards) {
@@ -265,22 +351,83 @@ function verdict(cards) {
   return { k: 'pick', text, extra: left.length ? `${left[0].name} isn't compared because ${why(left[0])}.` : '' };
 }
 
-function renderPick() {
+const regionHasHistory = (g) => {
+  const featured = new Set(D.summary.crossings.map((c) => c.crossing_id));
+  return g.crossings.some((c) => featured.has(c.crossing_id) || D.summary.by_hour.some((r) => r.crossing_id === c.crossing_id));
+};
+
+function renderPick(fromUser) {
   const s = D.summary, gs = regions();
   if (!gs.some((g) => g.id === pick.region)) pick.region = gs[0].id;
   const g = gs.find((x) => x.id === pick.region), who = DIRS.find((d) => d[0] === pick.dir)[2];
-  const all = new Map([...s.latest, ...(s.compare?.latest || [])].map((r) => [`${r.crossing_id}|${r.direction}|${r.lane}`, r]));
+  const hasHistory = regionHasHistory(g);
+  if (!hasHistory && pick.hour >= 0) pick.hour = -1;
   // region radios are drawn from the data: Niagara appears only in exports that carry it
   const box = $('pick-region');
   if (box.dataset.ids !== gs.map((x) => x.id).join()) {
     box.dataset.ids = gs.map((x) => x.id).join();
-    box.innerHTML = `<legend>Region</legend>` + gs.map((x) => `<label><input type="radio" name="region" value="${esc(x.id)}"><span>${esc(x.name)}</span></label>`).join('');
+    box.innerHTML = '<legend>Region</legend>' + gs.map((x) => `<label><input type="radio" name="region" value="${esc(x.id)}"><span>${esc(x.name)}</span></label>`).join('');
   }
-  for (const i of document.querySelectorAll('#pick input')) i.checked = i.value === (i.name === 'to' ? pick.dir : pick.region);
+  for (const i of document.querySelectorAll('#pick input[type=radio]')) i.checked = i.value === (i.name === 'to' ? pick.dir : pick.region);
+
+  const slider = $('clock-slider'), nowBtn = $('clock-now'), readout = $('clock-readout');
+  if (slider) {
+    slider.disabled = !hasHistory;
+    slider.value = String(pick.hour);
+    slider.setAttribute('aria-valuetext', !hasHistory ? `Hourly history isn't published for ${g.name}` : pick.hour < 0 ? 'Now' : `${pad2(pick.hour)}:00`);
+  }
+  if (nowBtn) nowBtn.hidden = !hasHistory || pick.hour < 0;
+
+  // Scrubbed to a specific local hour: show by_hour travellers medians + sample counts
+  if (hasHistory && pick.hour >= 0) {
+    const h = pick.hour, gt = gates();
+    if (readout) readout.textContent = `${pad2(h)}:00 · ${gt.window_days}-day median (travellers)${!D.live ? ' · saved' : ''}`;
+    const by = new Map(s.by_hour.filter((r) => r.direction === pick.dir && r.local_hour === h).map((r) => [`${r.crossing_id}|${r.lane}`, r]));
+    const cards = g.crossings.map((c) => {
+      const r = by.get(`${c.crossing_id}|travellers`), com = by.get(`${c.crossing_id}|commercial`);
+      const has = r && r.n > 0 && r.median_delay_min != null;
+      const hasCom = com && com.n > 0 && com.median_delay_min != null;
+      return { name: c.display_name, r, com, has, hasCom };
+    });
+    const any = cards.some((c) => c.has);
+    $('pick-verdict').className = 'verdict none';
+    $('pick-verdict').textContent = any
+      ? `${!D.live ? 'Saved snapshot: t' : 'T'}ypical waits at ${pad2(h)}:00 (${gt.window_days}-day median, travellers lane).`
+      : `${!D.live ? 'Saved snapshot: n' : 'N'}o readings at ${pad2(h)}:00 for ${g.name}.`;
+    $('pick-extra').textContent = '';
+    $('pick-cards').innerHTML = cards.map((c) => {
+      if (!c.has) {
+        const tags = [!D.live && 'saved'].filter(Boolean);
+        const comTxt = c.hasCom ? `${fmtMin(c.com.median_delay_min)} min (median of ${c.com.n})` : 'No readings';
+        return `<li class="card missing"><h3>${esc(c.name)}</h3>` +
+          `<p class="v"><b>No readings</b>${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</p>` +
+          `<p class="when">${pad2(h)}:00 · no readings</p>` +
+          `<p class="com">Commercial: ${esc(comTxt)}</p></li>`;
+      }
+      const v = c.r.median_delay_min, n = c.r.n, delayed = v > 0, few = n < 5;
+      const tags = [!D.live && 'saved', few && 'few readings'].filter(Boolean);
+      const sample = `${pad2(h)}:00 · median of ${n} ${n === 1 ? 'reading' : 'readings'}`;
+      const comTxt = c.hasCom ? `${fmtMin(c.com.median_delay_min)} min (median of ${c.com.n})` : 'No readings';
+      return `<li class="card num${delayed ? ' delayed' : ''}"><h3>${esc(c.name)}</h3>` +
+        `<p class="v"><b>${signMarkup('num', `${fmtMin(v)} min`)}</b>${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</p>` +
+        `<p class="when">${esc(sample)}</p><p class="com">Commercial: ${esc(comTxt)}</p></li>`;
+    }).join('');
+    $('pick-fresh').textContent = !D.live
+      ? `Saved snapshot from ${clock(toDate(seenAt()))}: showing ${pad2(h)}:00 medians from the last ${gt.window_days} days. Nothing here is current.`
+      : `Showing ${pad2(h)}:00 medians from the last ${gt.window_days} days (${gt.days_with_readings ?? '—'} days with readings). Drag to Now or select "Back to now" for the latest estimates.`;
+    if (fromUser && any) recordAha();
+    return;
+  }
+
+  // Now: latest estimates with honest live / stale / failing / saved logic
+  if (readout) readout.textContent = !hasHistory
+    ? `Hourly history isn't published for ${g.name} (Windsor–Detroit only).`
+    : 'Now · latest estimates';
+  const all = new Map([...s.latest, ...(s.compare?.latest || [])].map((r) => [`${r.crossing_id}|${r.direction}|${r.lane}`, r]));
   const cards = g.crossings.map((c) => {
     const r = all.get(`${c.crossing_id}|${pick.dir}|travellers`), com = all.get(`${c.crossing_id}|${pick.dir}|commercial`);
-    const [kind, label] = words(r), u = r && updatedAt(r);
-    return { name: c.display_name, r, com, kind, label, u, stale: !!u && (Date.now() - u.t) / 6e4 > STALE };
+    const [kind, label, delayed] = words(r), u = r && updatedAt(r);
+    return { name: c.display_name, r, com, kind, label, delayed, u, stale: !!u && (Date.now() - u.t) / 6e4 > STALE };
   });
   const v = verdict(cards);
   $('pick-verdict').className = `verdict ${v.k}`;
@@ -291,8 +438,9 @@ function renderPick() {
       : `${who} ${c.u.stamped ? 'updated' : 'checked'} <time datetime="${c.u.t.toISOString()}" title="${esc(clock(c.u.t))}">${D.live ? `${span((Date.now() - c.u.t) / 6e4)} ago` : clock(c.u.t)}</time>`;
     const tags = [c.win && 'lowest reported', c.stale && D.live && 'stale', !D.live && 'saved'].filter(Boolean);
     const [, comLabel] = words(c.com);
-    return `<li class="card ${c.kind}${c.win ? ' win' : ''}${c.stale && D.live ? ' old' : ''}"><h3>${esc(c.name)}</h3>` +
-      `<p class="v"><b>${esc(c.label)}</b>${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</p>` +
+    const isDelayed = c.delayed && !(c.stale && D.live);
+    return `<li class="card ${c.kind}${isDelayed ? ' delayed' : ''}${c.win ? ' win' : ''}${c.stale && D.live ? ' old' : ''}"><h3>${esc(c.name)}</h3>` +
+      `<p class="v"><b>${signMarkup(c.kind, c.label)}</b>${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</p>` +
       `<p class="when">Travellers · ${when}</p><p class="com">Commercial: ${esc(comLabel)}</p></li>`;
   }).join('');
   // the three ages, kept apart: the agencies' updates, the last collection, the published export
@@ -359,7 +507,7 @@ function renderPipeline(tick) {
 
 // The pipeline as four steps, each with a number from the last run.
 function renderHow() {
-  const { files: f, cost: c = {}, tests: t = {}, cadence: k, sources: src } = D.manifest, n = (v) => (+v || 0).toLocaleString('en-CA');
+  const { files: f, cost: c = {}, tests: t = {}, cadence: k } = D.manifest, n = (v) => (+v || 0).toLocaleString('en-CA');
   const total = (t.pass ?? 0) + (t.warn ?? 0) + (t.error ?? 0), parquet = Object.values(f).filter((v) => v.url.endsWith('.parquet')).length;
   $('how').innerHTML = [
     ['Fetch', `${n(f.dim_crossing.rows)} crossings`, `A scheduled GitHub Actions job downloads both agencies' feeds and checks them before anything is stored${k?.median_gap_minutes_7d ? `. GitHub runs it best-effort: lately about every ${span(k.median_gap_minutes_7d)}` : ''}.`],
@@ -415,7 +563,7 @@ async function start(want) {
   D = next;
   const { summary: s, manifest: m, live } = D;
   try {
-    pickers(); renderHead(); renderPick(); renderNow(); renderHeat(); renderChart(); renderPipeline(); renderHow();
+    pickers(); renderHead(); renderPick(); renderLanes(); renderNow(); renderHeat(); renderChart(); renderPipeline(); renderHow();
     $('collecting').textContent = live && s.latest.length && time(m.collecting_since) ? `Collecting since ${clock(toDate(m.collecting_since), { dateStyle: 'medium' })}.` : '';
   } catch (e) {  // the contract check should make this unreachable; if it isn't, say so rather than leave half a page
     D = before;
@@ -429,6 +577,12 @@ async function start(want) {
   !live, live && !s.latest.length);
 }
 
+function setHour(h, fromUser) {
+  pick.hour = h;
+  if (fromUser) recordStart();
+  if (D) { renderPick(fromUser); syncLanesActive(); }
+}
+
 $('retry').addEventListener('click', () => start());
 // native radios: arrow keys move within a group, and the choice is kept in the address for sharing
 $('pick').addEventListener('change', (e) => {
@@ -437,7 +591,41 @@ $('pick').addEventListener('change', (e) => {
   const q = new URLSearchParams(location.search);
   q.set('to', pick.dir); q.set('region', pick.region);
   history.replaceState(null, '', `?${q}${location.hash}`);
-  if (D) renderPick();
+  recordStart();
+  if (D) { renderPick(true); renderLanes(); }
+});
+$('clock-slider').addEventListener('input', (e) => setHour(Number(e.target.value), true));
+$('clock-now').addEventListener('click', () => {
+  setHour(-1, true);
+  $('clock-slider').focus();
+});
+$('lanes').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-h]');
+  if (!b || b.disabled) return;
+  setLaneTabindex(+b.dataset.row, +b.dataset.h);
+  setHour(+b.dataset.h, true);
+});
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('a[data-proof-dest]');
+  if (!a) return;
+  const destination = a.dataset.proofDest, slot = a.dataset.proofSlot;
+  if (destination && slot) trackEvent('proof_open', { project_id: 'border-waits', destination, slot });
+});
+$('lanes').addEventListener('keydown', (e) => {
+  const b = e.target.closest('button[data-h]');
+  if (!b || b.disabled || !D) return;
+  const rows = D.summary.crossings.length;
+  let row = +b.dataset.row, h = +b.dataset.h;
+  if (e.key === 'ArrowRight') h = Math.min(23, h + 1);
+  else if (e.key === 'ArrowLeft') h = Math.max(0, h - 1);
+  else if (e.key === 'ArrowDown') row = Math.min(rows - 1, row + 1);
+  else if (e.key === 'ArrowUp') row = Math.max(0, row - 1);
+  else if (e.key === 'Home') h = 0;
+  else if (e.key === 'End') h = 23;
+  else return;
+  e.preventDefault();
+  setLaneTabindex(row, h);
+  $('lanes').querySelector(`.lane-cell[data-row="${row}"][data-h="${h}"]`)?.focus();
 });
 $('use-saved').addEventListener('click', () => start('saved'));
 for (const k of ['crossing', 'direction', 'lane']) $('pick-' + k).addEventListener('change', () => D && renderChart());

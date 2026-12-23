@@ -1,0 +1,14 @@
+/* Applied only when JavaScript is disabled: hide live-loading placeholders and JS-only controls. */
+.status-strip,
+.pick-controls,
+#pick-verdict,
+#pick-extra,
+#pick-cards,
+#clock-bar,
+#pick-fresh,
+#hours,
+.lower-deck,
+#now,
+.ba-privacy {
+  display: none;
+}

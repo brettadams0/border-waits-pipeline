@@ -12,7 +12,7 @@ const sha256 = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).dig
 const PUBLISHED = { '@duckdb/duckdb-wasm@1.32.0': 'sha512-IewXTNYEjsZCPE9weUWgtjGxUlMRo7qhX0GF6tq/KjK8bnY+RAl4cyUdYUfcdzbyb4b9ZxPC+FOsCcxgaKFWMg==' };
 
 const listed = Object.keys(manifest.files).sort();
-const present = fs.readdirSync(dir, { recursive: true }).filter((f) => f !== 'manifest.json' && fs.statSync(path.join(dir, f)).isFile()).sort();
+const present = fs.readdirSync(dir, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => f !== 'manifest.json' && fs.statSync(path.join(dir, f)).isFile()).sort();
 out('vendor: the directory holds exactly the files in its manifest', JSON.stringify(listed) === JSON.stringify(present), { listed, present });
 const bad = listed.filter((f) => !fs.existsSync(path.join(dir, f)) || sha256(path.join(dir, f)) !== manifest.files[f].sha256
   || fs.statSync(path.join(dir, f)).size !== manifest.files[f].bytes);

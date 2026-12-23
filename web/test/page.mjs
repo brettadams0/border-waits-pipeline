@@ -438,7 +438,7 @@ for (const w of [320, 390, 768, 1440]) {
 for (const reducedMotion of ['no-preference', 'reduce']) {
   const p = await open(1440, { height: 900, reducedMotion });
   await p.settle();
-  const marks = () => p.evaluate(() => [...document.querySelectorAll('summary')].map((s) => {
+  const marks = () => p.evaluate(() => [...document.querySelectorAll('main summary')].map((s) => {
     const m = getComputedStyle(s, '::before');
     return { w: parseFloat(m.width), clip: m.clipPath !== 'none', t: m.transform, dur: m.transitionDuration };
   }));
@@ -450,6 +450,263 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     closed.length === 2 && closed.every((m) => m.w > 0 && m.clip && m.t === 'none') && opened[0].t !== 'none' && opened[1].t === 'none'
     && closed.every((m) => (reducedMotion === 'reduce') === (m.dur === '0s')), { closed, opened });
   await p.context().close();
+}
+
+// ---------- Turn the clock (24-hour slider) and road lanes ----------
+{
+  const byHourMap = new Map(summary0.by_hour.filter((r) => r.direction === 'to_canada' && r.lane === 'travellers').map((r) => [`${r.crossing_id}|${r.local_hour}`, r]));
+  const p = await open(1440, { height: 900 });
+  await p.settle();
+  const readSigns = () => p.evaluate(() => ({
+    val: document.getElementById('clock-slider').value,
+    backHidden: document.getElementById('clock-now').hidden,
+    cards: [...document.querySelectorAll('#pick-cards .card')].map((c) => ({
+      name: c.querySelector('h3').textContent,
+      v: c.querySelector('.v b').textContent,
+      when: c.querySelector('.when').textContent,
+      delayed: c.classList.contains('delayed'),
+      tags: [...c.querySelectorAll('.tag')].map((t) => t.textContent),
+    })),
+  }));
+  const setClock = (h) => p.evaluate((hour) => {
+    const el = document.getElementById('clock-slider');
+    el.value = String(hour);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, h);
+  const fmt = (v) => Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10);
+
+  // Three sampled hours compared directly against summary0.by_hour
+  const sampled = [8, 16, 17];
+  const comparisons = [];
+  for (const h of sampled) {
+    await setClock(h);
+    const s = await readSigns();
+    const ok = !s.backHidden && summary0.crossings.every((c, i) => {
+      const r = byHourMap.get(`${c.crossing_id}|${h}`);
+      const card = s.cards[i];
+      if (!r || r.n === 0 || r.median_delay_min == null) return card.v === 'No readings' && card.when.includes('no readings');
+      const expectedV = `${fmt(r.median_delay_min)} min`;
+      const expectedSample = `${String(h).padStart(2, '0')}:00 · median of ${r.n} ${r.n === 1 ? 'reading' : 'readings'}`;
+      const fewOk = r.n < 5 ? card.tags.includes('few readings') : !card.tags.includes('few readings');
+      return card.v === expectedV && card.when === expectedSample && card.delayed === (r.median_delay_min > 0) && fewOk;
+    });
+    comparisons.push({ h, ok, cards: s.cards });
+  }
+  out('clock: at three sampled hours (8:00, 16:00, 17:00), signs equal by_hour median and sample count', comparisons.every((c) => c.ok), comparisons);
+
+  // Keyboard-only control on slider + Back to now
+  await p.focus('#clock-slider');
+  await p.keyboard.press('ArrowRight'); // 17 -> 18
+  const kRight = await readSigns();
+  await p.keyboard.press('Home'); // -> -1 (Now)
+  const kHome = await readSigns();
+  await setClock(16);
+  await p.click('#clock-now');
+  const back = await readSigns();
+  out('clock: keyboard ArrowRight/Home and Back to now button work', kRight.val === '18' && kHome.val === '-1' && kHome.backHidden && back.val === '-1' && back.backHidden, { kRight: kRight.val, kHome: kHome.val, back: back.val });
+
+  // Road lanes: 3 strips x 24 cells, roving tabindex (1 tab stop + arrow keys), focus preserved on Enter
+  const laneInfo = await p.evaluate(() => ({
+    strips: document.querySelectorAll('#lanes .lane-strip').length,
+    cells: document.querySelectorAll('#lanes .lane-cell').length,
+    tabStops: document.querySelectorAll('#lanes .lane-cell[tabindex="0"]').length,
+  }));
+  await p.focus('#lanes .lane-cell[tabindex="0"]');
+  await p.keyboard.press('ArrowRight'); // row 0, hour 1
+  await p.keyboard.press('ArrowDown');  // row 1, hour 1
+  await p.keyboard.press('Enter');      // activates hour 1 without dropping focus
+  const afterKey = await p.evaluate(() => ({
+    val: document.getElementById('clock-slider').value,
+    activeTag: document.activeElement?.tagName,
+    activeRow: document.activeElement?.dataset?.row,
+    activeH: document.activeElement?.dataset?.h,
+    tabStops: document.querySelectorAll('#lanes .lane-cell[tabindex="0"]').length,
+  }));
+  await p.click('#lanes .lane-cell[data-h="12"] >> nth=0');
+  const afterLane = await readSigns();
+  out('lanes: 3 strips x 24 cells, one roving tab stop, arrow keys move and Enter keeps focus on the chosen cell',
+    laneInfo.strips === 3 && laneInfo.cells === 72 && laneInfo.tabStops === 1
+    && afterKey.val === '1' && afterKey.activeTag === 'BUTTON' && afterKey.activeRow === '1' && afterKey.activeH === '1' && afterKey.tabStops === 1
+    && afterLane.val === '12' && !afterLane.backHidden, { laneInfo, afterKey, afterLane: afterLane.val });
+  await p.context().close();
+
+  // Finding 1: Niagara has no published hourly history -> clock and lane cells are disabled and say so, never false "No readings"
+  const pNiagara = await open(1440, { height: 900, query: '?region=niagara' });
+  await pNiagara.settle();
+  const niagaraState = await pNiagara.evaluate(() => ({
+    disabled: document.getElementById('clock-slider').disabled,
+    readout: document.getElementById('clock-readout').textContent,
+    lanesNote: document.getElementById('lanes-note').textContent,
+    lanesAllDisabled: [...document.querySelectorAll('#lanes .lane-cell')].every((b) => b.disabled),
+    values: [...document.querySelectorAll('#pick-cards .card .v b')].map((b) => b.textContent),
+  }));
+  out('clock: Niagara disables the clock and lane cells and explains hourly history is Windsor–Detroit only (never false "No readings")',
+    niagaraState.disabled && niagaraState.lanesAllDisabled && /isn't published for Niagara/i.test(niagaraState.readout)
+    && /not published for Niagara/i.test(niagaraState.lanesNote) && niagaraState.values.every((v) => v !== 'No readings'), niagaraState);
+  await pNiagara.context().close();
+
+  // Lane axis labels at 1440: all 5 on one line, 18:00 and 23:00 do not overlap
+  const pAxis = await open(1440, { height: 900 });
+  await pAxis.settle();
+  const axis = await pAxis.evaluate(() => [...document.querySelectorAll('#lanes .lane-hours span')].map((s) => {
+    const r = s.getBoundingClientRect();
+    return { text: s.textContent, top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right) };
+  }));
+  out('lanes: 18:00 and 23:00 axis labels stay on one line with no overlap at 1440',
+    axis.length === 5 && axis.every((a) => Math.abs(a.top - axis[0].top) <= 2) && axis[3].right <= axis[4].left, axis);
+  await pAxis.context().close();
+
+  // Mobile lane cells at 390 and 320: four-character medians (22.5, 12.5) and two-digit (10) fit cleanly inside their cells
+  for (const w of [390, 320]) {
+    const pMob = await open(w, { routes: live((m, s) => {
+      const c0 = s.crossings[0].crossing_id;
+      s.by_hour = s.by_hour.filter((r) => !(r.crossing_id === c0 && r.direction === 'to_canada' && r.lane === 'travellers' && (r.local_hour === 13 || r.local_hour === 14 || r.local_hour === 15)));
+      s.by_hour.push(
+        { crossing_id: c0, direction: 'to_canada', lane: 'travellers', local_hour: 13, n: 6, days: 6, valid_days: 6, median_delay_min: 10, p90_delay_min: 15 },
+        { crossing_id: c0, direction: 'to_canada', lane: 'travellers', local_hour: 14, n: 6, days: 6, valid_days: 6, median_delay_min: 22.5, p90_delay_min: 30 },
+        { crossing_id: c0, direction: 'to_canada', lane: 'travellers', local_hour: 15, n: 6, days: 6, valid_days: 6, median_delay_min: 12.5, p90_delay_min: 20 }
+      );
+    }) });
+    await pMob.settle();
+    const cells = await pMob.evaluate(() => [13, 14, 15].map((h) => {
+      const b = document.querySelector(`#lanes .lane-cell[data-row="0"][data-h="${h}"]`);
+      const span = b.querySelector('.lane-short');
+      const r = document.createRange(); r.selectNodeContents(span);
+      const textW = Math.round(r.getBoundingClientRect().width * 10) / 10;
+      return { h, clientW: b.clientWidth, textW, overflow: b.scrollWidth > b.clientWidth, label: b.getAttribute('aria-label'), text: b.innerText.trim() };
+    }));
+    out(`lanes w${w}: 10, 22.5 and 12.5 cell text fits with margin inside cell box, exact decimals kept in label`,
+      cells.every((c) => !c.overflow && c.textW <= c.clientW - 2) && /22\.5 min/.test(cells[1].label) && /12\.5 min/.test(cells[2].label), cells);
+    await pMob.context().close();
+  }
+
+  // Target sizes >= 44px at 1440, 390, and 320: Heading/Region radios, footer links, and Chart row buttons
+  for (const w of [1440, 390, 320]) {
+    const pTgt = await open(w);
+    await pTgt.settle();
+    const sizes = await pTgt.evaluate(() => {
+      const check = (sel) => [...document.querySelectorAll(sel)].map((el) => ({
+        text: el.textContent.trim().slice(0, 30), h: Math.round(el.getBoundingClientRect().height * 10) / 10,
+      }));
+      return {
+        radios: check('#pick-to span, #pick-region span'),
+        footer: check('.ba-next-link, .ba-next-actions a'),
+        heat: check('#heat button'),
+      };
+    });
+    const bad = [...sizes.radios, ...sizes.footer, ...sizes.heat].filter((x) => x.h < 43.5);
+    out(`targets w${w}: Heading/Region radios, footer links and Chart row buttons are all >= 44 px tall`,
+      sizes.radios.length >= 4 && sizes.footer.length === 3 && sizes.heat.length === 12 && bad.length === 0, { bad, counts: { r: sizes.radios.length, f: sizes.footer.length, h: sizes.heat.length } });
+    await pTgt.context().close();
+  }
+
+  // No-JS state: hides "Loading..." and non-working controls, keeps message and case-study link
+  {
+    const ctxNoJs = await b.newContext({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false });
+    const pNoJs = await ctxNoJs.newPage();
+    await pNoJs.goto(srv.url, { waitUntil: 'load' });
+    const nojs = await pNoJs.evaluate(() => ({
+      text: document.body.innerText,
+      visibleControls: [...document.querySelectorAll('main input, main select, main button')].filter((e) => e.offsetParent !== null).length,
+      hasLink: !!document.querySelector('.noscript-sign a[href="/projects/border-waits/"]'),
+    }));
+    out('no-JS: hides Loading placeholders and non-working controls while keeping message and case-study link',
+      !/Loading/i.test(nojs.text) && nojs.visibleControls === 0 && nojs.hasLink && /Live readings need JavaScript/.test(nojs.text), { visibleControls: nojs.visibleControls, hasLink: nojs.hasLink });
+    await ctxNoJs.close();
+  }
+
+  // Finding 4: on the saved snapshot, choosing an hour keeps the "saved" labels on every card
+  const pSavedClock = await open(1440, { height: 900, routes: { [LIVE + '**']: (r) => r.abort() } });
+  await pSavedClock.settle();
+  await pSavedClock.evaluate(() => {
+    const el = document.getElementById('clock-slider');
+    el.value = '16';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const savedClock = await pSavedClock.evaluate(() => ({
+    fresh: document.getElementById('pick-fresh').textContent,
+    cards: [...document.querySelectorAll('#pick-cards .card')].map((c) => ({
+      v: c.querySelector('.v b').textContent,
+      tags: [...c.querySelectorAll('.tag')].map((t) => t.textContent),
+    })),
+  }));
+  out('clock: on the saved snapshot, choosing an hour keeps the "saved" label on every card',
+    savedClock.cards.length === 3 && savedClock.cards.every((c) => c.tags.includes('saved')) && /Saved snapshot/i.test(savedClock.fresh), savedClock);
+  await pSavedClock.context().close();
+
+  // An hour without data (missing, n=0, or median=null) says "No readings" and never shows 0 min
+  const pMiss = await open(1440, { height: 900, routes: live((m, s) => {
+    s.by_hour = s.by_hour.filter((r) => !(r.direction === 'to_canada' && r.lane === 'travellers' && r.local_hour === 3));
+    s.by_hour.push(
+      { crossing_id: s.crossings[0].crossing_id, direction: 'to_canada', lane: 'travellers', local_hour: 3, n: 0, days: 0, valid_days: 0, median_delay_min: null, p90_delay_min: null },
+      { crossing_id: s.crossings[1].crossing_id, direction: 'to_canada', lane: 'travellers', local_hour: 3, n: 4, days: 2, valid_days: 2, median_delay_min: null, p90_delay_min: null }
+    );
+    // crossings[2] has no row at all for hour 3
+  }) });
+  await pMiss.settle();
+  await pMiss.evaluate(() => {
+    const el = document.getElementById('clock-slider');
+    el.value = '3';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const miss = await pMiss.evaluate(() => [...document.querySelectorAll('#pick-cards .card')].map((c) => ({
+    v: c.querySelector('.v b').textContent, when: c.querySelector('.when').textContent,
+  })));
+  const hatched = await pMiss.evaluate(() => [...document.querySelectorAll('#lanes .lane-cell[data-h="3"]')].every((c) => c.classList.contains('sno')));
+  out('clock: hours without data (n=0, null median, or missing row) show "No readings" (never 0 min) and hatched lane cells',
+    miss.length === 3 && miss.every((c) => c.v === 'No readings' && !c.v.includes('0 min')) && hatched, { miss, hatched });
+  await pMiss.context().close();
+}
+
+// ---------- Growth pass: telemetry adapter, demo_start -> demo_aha, privacy choices, JSON-LD ----------
+{
+  // Real telemetry.js: provider is "none", default denied, Privacy choices buttons present, JSON-LD valid
+  const p = await open(1440, { height: 900 });
+  await p.settle();
+  const meta = await p.evaluate(() => {
+    const ld = JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent);
+    const privacy = document.querySelector('[data-privacy-choices]');
+    const allowBtn = privacy?.querySelector('[data-consent-btn="granted"]');
+    const declineBtn = privacy?.querySelector('[data-consent-btn="denied"]');
+    return {
+      hasAdapter: typeof window.baTelemetry?.track === 'function',
+      enabled: window.baTelemetry?.enabled(),
+      ldType: ld['@type'],
+      ldUrl: ld.url,
+      ldFree: ld.isAccessibleForFree,
+      ldOffers: 'offers' in ld,
+      buttonsHidden: !!allowBtn?.hidden && !!declineBtn?.hidden,
+      status: privacy?.querySelector('[data-consent-status]')?.textContent,
+      stored: window.localStorage.getItem('ba_telemetry_consent'),
+      caseLink: !!document.querySelector('footer a[href="/projects/border-waits/"]'),
+    };
+  });
+  out('growth: real telemetry adapter with provider "none" hides consent buttons, shows honest status, stores nothing, and has valid WebApplication JSON-LD',
+    meta.hasAdapter && meta.enabled === false && meta.ldType === 'WebApplication' && meta.ldUrl === 'https://brettadams.ca/border-waits/'
+    && meta.ldFree === true && !meta.ldOffers && meta.buttonsHidden && meta.status === 'No analytics are running on this page.'
+    && meta.stored === null && meta.caseLink, meta);
+  await p.context().close();
+
+  // Verify demo_start -> demo_aha once on populated hour change (and not duplicated)
+  const pSpy = await open(1440, { height: 900, routes: {
+    '**/border-waits/telemetry.js': (r) => r.fulfill({
+      status: 200,
+      contentType: 'text/javascript',
+      body: 'window.__ev = []; window.baTelemetry = { init(){}, setConsent(){}, enabled(){ return false; }, track(e, p){ window.__ev.push([e, p]); } };',
+    }),
+  } });
+  await pSpy.settle();
+  await pSpy.check('#pick input[value=to_us]');
+  await pSpy.evaluate(() => {
+    const el = document.getElementById('clock-slider');
+    el.value = '16'; el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.value = '17'; el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const evs = await pSpy.evaluate(() => window.__ev);
+  out('growth: switching direction and hour emits demo_start once then demo_aha (hour_read) once',
+    evs.length === 2 && evs[0][0] === 'demo_start' && evs[0][1].project_id === 'border-waits'
+    && evs[1][0] === 'demo_aha' && evs[1][1].project_id === 'border-waits' && evs[1][1].result === 'hour_read', evs);
+  await pSpy.context().close();
 }
 
 await b.close(); srv.close(); summary();
