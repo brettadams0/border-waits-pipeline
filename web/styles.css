@@ -132,7 +132,8 @@ h2 {
   margin-top: var(--ba-s12);
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
+  min-height: 24px;
   gap: var(--ba-s8) var(--ba-s24);
 }
 .live-badge {
@@ -161,7 +162,7 @@ h2 {
 .state button { min-height: 44px; padding: var(--ba-s8) var(--ba-s16); }
 
 /* ---- Overhead crossing signs (#pick) ---- */
-.pick {
+section.pick {
   padding: var(--ba-s12) 0 var(--ba-s32);
 }
 .pick-controls {
@@ -239,7 +240,7 @@ h2 {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 224px;
+  min-height: 300px;
   padding: var(--ba-s24);
   background: var(--ba-surface);
   border: 2px solid var(--ba-text);
@@ -287,7 +288,8 @@ h2 {
   letter-spacing: 0;
   color: var(--ba-muted);
 }
-.card.old .v b {
+.card.old .v b,
+.card.skeleton .v b {
   color: var(--ba-muted);
 }
 .card .tags {
@@ -409,6 +411,9 @@ h2 {
   font-variant-numeric: tabular-nums;
 }
 
+#pick-fresh {
+  min-height: 3.1em;
+}
 .disclaimer {
   color: var(--ba-muted);
 }
@@ -1020,7 +1025,7 @@ textarea {
 /* ---- Breakpoints: 1024 and 640 ---- */
 @media (max-width: 1023.98px) {
   .cards { gap: var(--ba-s16); }
-  .card { padding: var(--ba-s16); }
+  .card { padding: var(--ba-s16); min-height: 280px; }
   .card .v b { font-size: 4.5rem; }
   .lower-deck { grid-template-columns: 1fr; }
 }
@@ -1030,13 +1035,13 @@ textarea {
   h1 { font-size: var(--ba-fs-28); line-height: 1.08; }
   h2 { font-size: var(--ba-fs-20); }
   .lede { margin-top: 2px; font-size: var(--ba-fs-14); line-height: 1.3; }
-  .status-strip { margin-top: 2px; gap: 2px var(--ba-s12); }
+  .status-strip { margin-top: 2px; gap: 2px var(--ba-s12); min-height: 64px; align-content: flex-start; }
   .live-badge { line-height: 1.3; }
-  .pick { padding: var(--ba-s4) 0 var(--ba-s16); }
+  section.pick { padding: var(--ba-s4) 0 var(--ba-s16); }
   .pick-controls { gap: var(--ba-s4) var(--ba-s8); }
   .seg legend { line-height: 44px; }
   .seg span { min-height: 44px; padding: 0 var(--ba-s12); }
-  .verdict { margin-top: var(--ba-s4); font-size: var(--ba-fs-16); line-height: 1.25; }
+  .verdict { margin-top: var(--ba-s4); font-size: var(--ba-fs-16); line-height: 1.25; min-height: 2.5em; }
 
   /* 390 wireframe: sign, 112 tall x3, name left, minutes right */
   .gantry { margin-top: var(--ba-s8); }
@@ -1050,7 +1055,7 @@ textarea {
     grid-template-rows: auto auto auto;
     column-gap: var(--ba-s12);
     row-gap: 1px;
-    min-height: 112px;
+    min-height: 120px;
     padding: 6px var(--ba-s12);
     align-items: center;
   }
@@ -1094,6 +1099,7 @@ textarea {
   }
 
   .clock-bar { margin-top: var(--ba-s12); padding: var(--ba-s12) var(--ba-s16); }
+  .clock-readout { flex-basis: 100%; }
 
   /* Mobile road lanes: 12 cells per row (2 rows of 12 hours), whole minutes sized to fit comfortably */
   .lane-strip {
