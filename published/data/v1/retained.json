@@ -1,5 +1,23 @@
 [
  {
+  "run_id": "51710120590-1",
+  "generated_at": "2026-12-25T02:33:41Z",
+  "files": [
+   "agg_wait_by_hour.adc1706a.parquet",
+   "agg_wait_by_weekday_hour.2dd0e40f.parquet",
+   "dim_crossing.2753029d.parquet",
+   "fct_service_standard_monthly.fbda04b3.parquet",
+   "fct_wait_readings.6b34b9a0.parquet",
+   "fct_wait_readings_recent.47850bee.parquet",
+   "latest_readings.b32d3172.parquet",
+   "sql/agg_wait_by_hour.cc1ca31c.sql",
+   "sql/agg_wait_by_weekday_hour.3bca5629.sql",
+   "sql/fct_service_standard_monthly.ec1d0646.sql",
+   "stg_cbsa_land_monthly.262b067e.parquet",
+   "summary.51710120590-1.json"
+  ]
+ },
+ {
   "run_id": "51676034121-1",
   "generated_at": "2026-12-24T22:11:44Z",
   "files": [
@@ -33,42 +51,6 @@
    "sql/fct_service_standard_monthly.ec1d0646.sql",
    "stg_cbsa_land_monthly.262b067e.parquet",
    "summary.51674180312-1.json"
-  ]
- },
- {
-  "run_id": "51628501192-1",
-  "generated_at": "2026-12-24T16:51:17Z",
-  "files": [
-   "agg_wait_by_hour.5ce5d0ce.parquet",
-   "agg_wait_by_weekday_hour.5fa06cfb.parquet",
-   "dim_crossing.2753029d.parquet",
-   "fct_service_standard_monthly.fbda04b3.parquet",
-   "fct_wait_readings.a27f77fb.parquet",
-   "fct_wait_readings_recent.b2072e00.parquet",
-   "latest_readings.cb69ce00.parquet",
-   "sql/agg_wait_by_hour.cc1ca31c.sql",
-   "sql/agg_wait_by_weekday_hour.3bca5629.sql",
-   "sql/fct_service_standard_monthly.ec1d0646.sql",
-   "stg_cbsa_land_monthly.262b067e.parquet",
-   "summary.51628501192-1.json"
-  ]
- },
- {
-  "run_id": "51624818687-1",
-  "generated_at": "2026-12-24T16:28:53Z",
-  "files": [
-   "agg_wait_by_hour.4c1b53a8.parquet",
-   "agg_wait_by_weekday_hour.422b1cfc.parquet",
-   "dim_crossing.2753029d.parquet",
-   "fct_service_standard_monthly.fbda04b3.parquet",
-   "fct_wait_readings.f5e0e492.parquet",
-   "fct_wait_readings_recent.173b07ef.parquet",
-   "latest_readings.1837666b.parquet",
-   "sql/agg_wait_by_hour.cc1ca31c.sql",
-   "sql/agg_wait_by_weekday_hour.3bca5629.sql",
-   "sql/fct_service_standard_monthly.ec1d0646.sql",
-   "stg_cbsa_land_monthly.262b067e.parquet",
-   "summary.51624818687-1.json"
   ]
  }
 ]
