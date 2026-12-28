@@ -1,10 +1,10 @@
 {
  "schema_version": 1,
- "generated_at": "2026-12-28T03:18:27Z",
- "run_id": "52215776963-1",
- "run_url": "https://github.com/brettadams0/border-waits-pipeline/actions/runs/52215776963",
+ "generated_at": "2026-12-28T06:24:38Z",
+ "run_id": "52239001242-1",
+ "run_url": "https://github.com/brettadams0/border-waits-pipeline/actions/runs/52239001242",
  "git_sha": "aa86b622cf77813949e5e990fd80b22ded0a39ee",
- "data_sha": "3cec3e297da9743dd3f004e006f088d26f81ac85",
+ "data_sha": "0ea1b3abc72a4b10675c2ec95365f57b748bfc0b",
  "collecting_since": "2026-10-27 19:05:08+00:00",
  "duckdb_version": "1.4.3",
  "dbt_version": "1.12.6",
@@ -16,34 +16,34 @@
    "bytes": 4542
   },
   "fct_wait_readings": {
-   "url": "fct_wait_readings.b33714ac.parquet",
-   "sha256": "b33714acf339ca80044b199192cb4453bc9b46ef24c696dda5a45f7ca5167a81",
-   "rows": 35586,
-   "bytes": 495136
+   "url": "fct_wait_readings.3732d5b0.parquet",
+   "sha256": "3732d5b037162c7bc4b18e762f347b008a023fadd84aae1ada4d9c97b0cc4889",
+   "rows": 35700,
+   "bytes": 496677
   },
   "fct_wait_readings_recent": {
-   "url": "fct_wait_readings_recent.735a5c9a.parquet",
-   "sha256": "735a5c9a0fd81e66294e8f3f22553ee683e9d550929d7d344f1c2d644d17fca4",
-   "rows": 15227,
-   "bytes": 197912
+   "url": "fct_wait_readings_recent.61b4e598.parquet",
+   "sha256": "61b4e5986789c2a1e3be934604566f2929ed214f0704c4251447fd1a023dc354",
+   "rows": 15301,
+   "bytes": 195788
   },
   "latest_readings": {
-   "url": "latest_readings.cfd05ade.parquet",
-   "sha256": "cfd05ade7821d5c945be9c114c148be8fddd7a9fe8f93c8a162e7a295dd0b5ae",
+   "url": "latest_readings.dab73b28.parquet",
+   "sha256": "dab73b28b2b9c46b8dab22e0bca70c67d3210a222f9f91ccb8c84bc84f3b96f7",
    "rows": 120,
-   "bytes": 3636
+   "bytes": 3562
   },
   "agg_wait_by_hour": {
-   "url": "agg_wait_by_hour.efcf7593.parquet",
-   "sha256": "efcf75930f11a5f82497788785017f2476d8601fa497fdfeb6347f6a8b6127df",
+   "url": "agg_wait_by_hour.2d97c115.parquet",
+   "sha256": "2d97c115271565f020db13c660bccfaf54739fc92feeca577dfdecd234c133ff",
    "rows": 2809,
-   "bytes": 9794
+   "bytes": 9743
   },
   "agg_wait_by_weekday_hour": {
-   "url": "agg_wait_by_weekday_hour.edc77705.parquet",
-   "sha256": "edc777057c65b112380de640290e44858302c0048fb7cb2723b21195f8528123",
-   "rows": 16096,
-   "bytes": 27655
+   "url": "agg_wait_by_weekday_hour.e170d40f.parquet",
+   "sha256": "e170d40fa27509a3b444b878e76df2fa9161c738eedc42ed959e8bc7c16bbca5",
+   "rows": 16183,
+   "bytes": 27597
   },
   "fct_service_standard_monthly": {
    "url": "fct_service_standard_monthly.fbda04b3.parquet",
@@ -76,10 +76,10 @@
    "bytes": 860
   },
   "summary": {
-   "url": "summary.52215776963-1.json",
-   "sha256": "a249157568a024478876e83896b27ef245f30def2fa907914aaa612f31530f99",
+   "url": "summary.52239001242-1.json",
+   "sha256": "60dfc61a02cab9726a4ceed21cb2c61a0312cf27f6a648986bbb4ebf9c773e98",
    "rows": null,
-   "bytes": 56143
+   "bytes": 56131
   }
  },
  "sources": {
@@ -88,18 +88,18 @@
    "licence": "Open Government Licence \u2013 Canada",
    "licence_url": "https://open.canada.ca/en/open-government-licence-canada",
    "attribution": "Contains information licensed under the Open Government Licence \u2013 Canada.",
-   "last_fetched_at": "2026-12-28 03:18:11+00:00",
-   "newest_source_updated_at": "2026-12-28 04:04:00+00:00",
-   "lag_minutes": 39,
+   "last_fetched_at": "2026-12-28 06:24:22+00:00",
+   "newest_source_updated_at": "2026-12-28 07:08:00+00:00",
+   "lag_minutes": 58,
    "freshness": "pass",
    "last_run": {
-    "crossings": 29,
-    "rows": 58,
-    "timed_rows": 58,
+    "crossings": 28,
+    "rows": 56,
+    "timed_rows": 56,
     "stamped_ahead": 10,
-    "median_age_minutes": 39,
-    "oldest_age_minutes": 291,
-    "older_than_2h": 8
+    "median_age_minutes": 58,
+    "oldest_age_minutes": 129,
+    "older_than_2h": 10
    }
   },
   "cbp": {
@@ -107,18 +107,18 @@
    "licence": "Public domain (U.S. government work)",
    "licence_url": "https://www.cbp.gov/site-policy-notices/copyright",
    "attribution": "Source: U.S. Customs and Border Protection",
-   "last_fetched_at": "2026-12-28 03:18:11+00:00",
-   "newest_source_updated_at": "2026-12-28 04:00:00+00:00",
-   "lag_minutes": 18,
+   "last_fetched_at": "2026-12-28 06:24:22+00:00",
+   "newest_source_updated_at": "2026-12-28 08:00:00+00:00",
+   "lag_minutes": 0,
    "freshness": "pass",
    "last_run": {
     "crossings": 30,
     "rows": 60,
-    "timed_rows": 49,
+    "timed_rows": 33,
     "stamped_ahead": 10,
-    "median_age_minutes": 18,
-    "oldest_age_minutes": 1038,
-    "older_than_2h": 12
+    "median_age_minutes": 0,
+    "oldest_age_minutes": 804,
+    "older_than_2h": 6
    }
   },
   "cbsa_history": {
@@ -129,9 +129,9 @@
   }
  },
  "cadence": {
-  "runs_24h": 8,
-  "runs_7d": 48,
-  "median_gap_minutes_7d": 218,
+  "runs_24h": 9,
+  "runs_7d": 49,
+  "median_gap_minutes_7d": 208,
   "max_gap_minutes_7d": 493,
   "recent_runs": [
    "2026-12-21T07:53:35Z",
@@ -181,7 +181,8 @@
    "2026-12-27T19:08:59Z",
    "2026-12-27T23:15:46Z",
    "2026-12-27T23:50:22Z",
-   "2026-12-28T03:18:11Z"
+   "2026-12-28T03:18:11Z",
+   "2026-12-28T06:24:22Z"
   ]
  },
  "tests": {
@@ -220,28 +221,28 @@
  },
  "quality": {
   "excluded": [],
-  "fetch_timed_readings": 4640,
+  "fetch_timed_readings": 4667,
   "revised_readings": 6
  },
  "cost": {
   "run_seconds": 16.0,
-  "snapshot_bytes_added": 10881,
-  "data_branch_bytes": 6319506
+  "snapshot_bytes_added": 10635,
+  "data_branch_bytes": 6333613
  },
  "rebuild_check": {
   "model": "agg_wait_by_hour",
   "sql": "sql/agg_wait_by_hour.cc1ca31c.sql",
-  "input": "fct_wait_readings_recent.735a5c9a.parquet",
+  "input": "fct_wait_readings_recent.61b4e598.parquet",
   "check_sql": "with t as (\n{sql}\n) select count(*) as n, sum(t.n) as sum, md5(string_agg(t::varchar, '|' order by t::varchar)) as md5 from t",
   "expected": {
    "n": 2809,
-   "sum": 12759,
-   "md5": "3622a44d89baf52a579e36dadd937fc9"
+   "sum": 12803,
+   "md5": "f5f2d58845a8bc2def823c0e86d1d13e"
   }
  },
  "retention": {
   "hours": 6,
   "max_generations": 12,
-  "generations": 3
+  "generations": 2
  }
 }
