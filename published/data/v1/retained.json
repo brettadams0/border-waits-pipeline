@@ -1,5 +1,23 @@
 [
  {
+  "run_id": "52535804852-1",
+  "generated_at": "2026-12-29T13:58:11Z",
+  "files": [
+   "agg_wait_by_hour.07048319.parquet",
+   "agg_wait_by_weekday_hour.7248ca10.parquet",
+   "dim_crossing.2753029d.parquet",
+   "fct_service_standard_monthly.fbda04b3.parquet",
+   "fct_wait_readings.1203595c.parquet",
+   "fct_wait_readings_recent.2bf74b95.parquet",
+   "latest_readings.00f31923.parquet",
+   "sql/agg_wait_by_hour.cc1ca31c.sql",
+   "sql/agg_wait_by_weekday_hour.3bca5629.sql",
+   "sql/fct_service_standard_monthly.ec1d0646.sql",
+   "stg_cbsa_land_monthly.262b067e.parquet",
+   "summary.52535804852-1.json"
+  ]
+ },
+ {
   "run_id": "52491700235-1",
   "generated_at": "2026-12-29T09:31:52Z",
   "files": [
@@ -15,24 +33,6 @@
    "sql/fct_service_standard_monthly.ec1d0646.sql",
    "stg_cbsa_land_monthly.262b067e.parquet",
    "summary.52491700235-1.json"
-  ]
- },
- {
-  "run_id": "52452535848-1",
-  "generated_at": "2026-12-29T04:57:19Z",
-  "files": [
-   "agg_wait_by_hour.205540b7.parquet",
-   "agg_wait_by_weekday_hour.a74f249d.parquet",
-   "dim_crossing.2753029d.parquet",
-   "fct_service_standard_monthly.fbda04b3.parquet",
-   "fct_wait_readings.588267a1.parquet",
-   "fct_wait_readings_recent.ee9ecdb1.parquet",
-   "latest_readings.a46a51f2.parquet",
-   "sql/agg_wait_by_hour.cc1ca31c.sql",
-   "sql/agg_wait_by_weekday_hour.3bca5629.sql",
-   "sql/fct_service_standard_monthly.ec1d0646.sql",
-   "stg_cbsa_land_monthly.262b067e.parquet",
-   "summary.52452535848-1.json"
   ]
  }
 ]
