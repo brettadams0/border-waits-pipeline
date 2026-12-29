@@ -1,10 +1,10 @@
 {
  "schema_version": 1,
- "generated_at": "2026-12-29T04:57:19Z",
- "run_id": "52452535848-1",
- "run_url": "https://github.com/brettadams0/border-waits-pipeline/actions/runs/52452535848",
+ "generated_at": "2026-12-29T09:31:52Z",
+ "run_id": "52491700235-1",
+ "run_url": "https://github.com/brettadams0/border-waits-pipeline/actions/runs/52491700235",
  "git_sha": "aa86b622cf77813949e5e990fd80b22ded0a39ee",
- "data_sha": "304fa54d675d81e4f566d33bf2a0186e367fd111",
+ "data_sha": "6ceef63d5896f54f559c7a5ad788d8faebd96a35",
  "collecting_since": "2026-10-27 19:05:08+00:00",
  "duckdb_version": "1.4.3",
  "dbt_version": "1.12.6",
@@ -16,34 +16,34 @@
    "bytes": 4542
   },
   "fct_wait_readings": {
-   "url": "fct_wait_readings.588267a1.parquet",
-   "sha256": "588267a1a12783bd563371771bf7875b53769a605cb642bf292820c0d1cc99fd",
-   "rows": 36227,
-   "bytes": 508360
+   "url": "fct_wait_readings.13299e16.parquet",
+   "sha256": "13299e16b32fb215e02859249084fac2bcdb9d75afa43376304a9f5f0d175310",
+   "rows": 36341,
+   "bytes": 503878
   },
   "fct_wait_readings_recent": {
-   "url": "fct_wait_readings_recent.ee9ecdb1.parquet",
-   "sha256": "ee9ecdb14d56f81a359e6c2da98ba7b151a335c323b8b58b1ebba3e37b3f844b",
-   "rows": 15453,
-   "bytes": 198925
+   "url": "fct_wait_readings_recent.537381d9.parquet",
+   "sha256": "537381d9cca677de0b594e1fdb5ce05acc9742eff8c7df07ef8f046e0f5ed5dd",
+   "rows": 15486,
+   "bytes": 197365
   },
   "latest_readings": {
-   "url": "latest_readings.a46a51f2.parquet",
-   "sha256": "a46a51f2dbbd2798ba03a46c6d2f886ea30bd603317926155b8eb67c844345f0",
+   "url": "latest_readings.418f8448.parquet",
+   "sha256": "418f84488fbb0eb95f449b8a69c7f585acdd4abe3b40d23a14dbb13fc9da21b6",
    "rows": 120,
-   "bytes": 3533
+   "bytes": 3530
   },
   "agg_wait_by_hour": {
-   "url": "agg_wait_by_hour.205540b7.parquet",
-   "sha256": "205540b7d5ecf6f2cc63541ecdfd6d1a20c6204bd06764577e9f6e77ca32529c",
+   "url": "agg_wait_by_hour.3e32da03.parquet",
+   "sha256": "3e32da031fe36be775d1ecff009f2e77389cd66c0e3367255aa90a996caaa925",
    "rows": 2813,
-   "bytes": 9445
+   "bytes": 9420
   },
   "agg_wait_by_weekday_hour": {
-   "url": "agg_wait_by_weekday_hour.a74f249d.parquet",
-   "sha256": "a74f249d3ecddfb205fb2c187d6d20b87db4cdf3450209842d7bf755cb96384a",
-   "rows": 16272,
-   "bytes": 28080
+   "url": "agg_wait_by_weekday_hour.e788dc98.parquet",
+   "sha256": "e788dc98ab0fb6e382b444f74fa7a2887e85416e8e1cca7738fa5ce9783941f1",
+   "rows": 16286,
+   "bytes": 28154
   },
   "fct_service_standard_monthly": {
    "url": "fct_service_standard_monthly.fbda04b3.parquet",
@@ -76,10 +76,10 @@
    "bytes": 860
   },
   "summary": {
-   "url": "summary.52452535848-1.json",
-   "sha256": "92a8d47fd3e27ce4a579bb1f3f667006e1921a00ae651c7a0a53209c9ea529aa",
+   "url": "summary.52491700235-1.json",
+   "sha256": "f1f866f9c937b88946675ba9baa28553b8fff848648fac78b2e06c8c1241a8f8",
    "rows": null,
-   "bytes": 56220
+   "bytes": 56222
   }
  },
  "sources": {
@@ -88,18 +88,18 @@
    "licence": "Open Government Licence \u2013 Canada",
    "licence_url": "https://open.canada.ca/en/open-government-licence-canada",
    "attribution": "Contains information licensed under the Open Government Licence \u2013 Canada.",
-   "last_fetched_at": "2026-12-29 04:57:01+00:00",
-   "newest_source_updated_at": "2026-12-29 05:40:00+00:00",
-   "lag_minutes": 42,
+   "last_fetched_at": "2026-12-29 09:31:37+00:00",
+   "newest_source_updated_at": "2026-12-29 10:20:00+00:00",
+   "lag_minutes": 16,
    "freshness": "pass",
    "last_run": {
-    "crossings": 29,
-    "rows": 58,
-    "timed_rows": 58,
-    "stamped_ahead": 10,
-    "median_age_minutes": 42,
-    "oldest_age_minutes": 1134,
-    "older_than_2h": 4
+    "crossings": 28,
+    "rows": 56,
+    "timed_rows": 56,
+    "stamped_ahead": 12,
+    "median_age_minutes": 16,
+    "oldest_age_minutes": 1408,
+    "older_than_2h": 2
    }
   },
   "cbp": {
@@ -107,18 +107,18 @@
    "licence": "Public domain (U.S. government work)",
    "licence_url": "https://www.cbp.gov/site-policy-notices/copyright",
    "attribution": "Source: U.S. Customs and Border Protection",
-   "last_fetched_at": "2026-12-29 04:57:01+00:00",
-   "newest_source_updated_at": "2026-12-29 05:00:00+00:00",
-   "lag_minutes": 57,
+   "last_fetched_at": "2026-12-29 09:31:37+00:00",
+   "newest_source_updated_at": "2026-12-30 04:00:00+00:00",
+   "lag_minutes": 0,
    "freshness": "pass",
    "last_run": {
     "crossings": 30,
     "rows": 60,
-    "timed_rows": 50,
-    "stamped_ahead": 2,
-    "median_age_minutes": 57,
-    "oldest_age_minutes": 717,
-    "older_than_2h": 10
+    "timed_rows": 40,
+    "stamped_ahead": 20,
+    "median_age_minutes": 0,
+    "oldest_age_minutes": 151,
+    "older_than_2h": 4
    }
   },
   "cbsa_history": {
@@ -134,7 +134,6 @@
   "median_gap_minutes_7d": 208,
   "max_gap_minutes_7d": 493,
   "recent_runs": [
-   "2026-12-22T07:56:44Z",
    "2026-12-22T16:09:34Z",
    "2026-12-22T19:18:01Z",
    "2026-12-22T21:40:51Z",
@@ -182,7 +181,8 @@
    "2026-12-28T17:45:36Z",
    "2026-12-28T22:58:52Z",
    "2026-12-29T01:51:49Z",
-   "2026-12-29T04:57:01Z"
+   "2026-12-29T04:57:01Z",
+   "2026-12-29T09:31:37Z"
   ]
  },
  "tests": {
@@ -191,7 +191,7 @@
   "error": 0,
   "skip": 0,
   "warnings": [
-   "warn_source_updated_ahead: 10 rows",
+   "warn_source_updated_ahead: 32 rows",
    "warn_tz_abbrev_matches_zone: 1 rows",
    "warn_unknown_status_raw: 4 rows",
    "warn_history_metadata_age: 1 rows"
@@ -199,7 +199,7 @@
   "details": [
    {
     "name": "warn_source_updated_ahead",
-    "rows": 10,
+    "rows": 32,
     "text": "readings stamped more than 15 minutes after their fetch (CBP stamps the coming hour)"
    },
    {
@@ -221,28 +221,28 @@
  },
  "quality": {
   "excluded": [],
-  "fetch_timed_readings": 4719,
+  "fetch_timed_readings": 4739,
   "revised_readings": 6
  },
  "cost": {
-  "run_seconds": 18.0,
-  "snapshot_bytes_added": 10736,
-  "data_branch_bytes": 5599369
+  "run_seconds": 15.0,
+  "snapshot_bytes_added": 10605,
+  "data_branch_bytes": 6415154
  },
  "rebuild_check": {
   "model": "agg_wait_by_hour",
   "sql": "sql/agg_wait_by_hour.cc1ca31c.sql",
-  "input": "fct_wait_readings_recent.ee9ecdb1.parquet",
+  "input": "fct_wait_readings_recent.537381d9.parquet",
   "check_sql": "with t as (\n{sql}\n) select count(*) as n, sum(t.n) as sum, md5(string_agg(t::varchar, '|' order by t::varchar)) as md5 from t",
   "expected": {
    "n": 2813,
-   "sum": 12947,
-   "md5": "6a229491e8174726af27eb095ae8d9c6"
+   "sum": 13007,
+   "md5": "fa7000db1a8b59e8a4cb90f67fe9d53e"
   }
  },
  "retention": {
   "hours": 6,
   "max_generations": 12,
-  "generations": 3
+  "generations": 2
  }
 }
