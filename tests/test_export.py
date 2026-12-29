@@ -35,18 +35,35 @@ def test_summary_stays_inside_its_budget_on_a_month_of_data(multiweek):
     and nothing the page doesn't draw."""
     m, s = load(multiweek.out)
     body = (multiweek.out / m["files"]["summary"]["url"]).read_bytes()
-    assert set(s) == {"run_id", "crossings", "latest", "by_hour", "chart", "compare"}   # last_48h was fetched and never drawn
+    assert set(s) == {"run_id", "crossings", "latest", "by_hour", "usual", "chart", "compare"}   # last_48h was fetched and never drawn
     assert len(s["latest"]) == 3 * 2 * 2 and len(s["by_hour"]) == 3 * 2 * 2 * 24   # the fixture fills every cell: the maximum
     # the comparison adds the other regions' latest rows only (Niagara: 3 crossings x 2 directions x 2 lanes at most)
     assert [g["id"] for g in s["compare"]["regions"]] == ["windsor_detroit", "niagara"]
     assert [c["crossing_id"] for c in s["compare"]["regions"][0]["crossings"]] == [c["crossing_id"] for c in s["crossings"]]
     assert 0 < len(s["compare"]["latest"]) <= 3 * 2 * 2
     assert {r["crossing_id"] for r in s["compare"]["latest"]} <= {"peace_bridge", "queenston_lewiston_bridge", "rainbow_bridge"}
+    # the usual waits are packed: one row per compared crossing, direction and day type
+    assert 3 * 2 * 2 <= len(s["usual"]) <= 6 * 2 * 2
     assert len(body) <= 64 * 1024, len(body)
     assert len(gzip.compress(body)) <= 8 * 1024, len(gzip.compress(body))
     assert s["chart"]["window_days"] == 28 and s["chart"]["min_days_band"] > s["chart"]["min_days_solid"] > s["chart"]["min_days_point"]
     # 30 days were stored; the window is 28 (a day spans two local dates at each end)
     assert 28 <= s["chart"]["days_with_readings"] <= 29, s["chart"]
+
+
+def test_usual_waits_match_the_stored_readings(multiweek):
+    """The packed rows hold what the readings say, weekday and weekend apart, over all stored history."""
+    _, s = load(multiweek.out)
+    con = duckdb.connect(str(multiweek.work / "bwt.duckdb"), read_only=True)
+    con.execute("set TimeZone = 'UTC'")
+    assert {r["day_type"] for r in s["usual"]} == {"weekday", "weekend"}
+    for r in s["usual"]:
+        for h in range(24):
+            got = con.execute(f"""select count(distinct cast(lt as date)) filter (where delay_min is not null), median(delay_min), max(delay_min)
+                from (select *, timezone(iana_zone, reading_at) as lt from fct_wait_readings)
+                where crossing_id = ? and direction = ? and lane = 'travellers' and hour(lt) = ?
+                and dayofweek(lt) {'in' if r['day_type'] == 'weekend' else 'not in'} (0, 6)""", [r["crossing_id"], r["direction"], h]).fetchone()
+            assert got == (r["valid_days"][h], r["median_delay_min"][h], r["max_delay_min"][h]), (r, h)
 
 
 def test_latest_is_one_whole_row_from_the_newest_poll(multiweek):
@@ -87,6 +104,9 @@ def test_manifest_reports_health_per_source_and_the_real_cadence(multiweek):
     (lambda m, s: s["latest"][0].update(direction="north"), "bad row"),
     (lambda m, s: s["latest"][0].update(source_updated_at="yesterday"), "bad row"),
     (lambda m, s: s["by_hour"][0].update(local_hour=24), "bad row"),
+    (lambda m, s: s["usual"][0]["median_delay_min"].pop(), "summary.usual"),
+    (lambda m, s: s["usual"][0].update(day_type="monday"), "summary.usual"),
+    (lambda m, s: s.update(usual={}), "summary.usual"),
     (lambda m, s: m["files"].pop("summary"), "files.summary"),
     (lambda m, s: m["files"]["dim_crossing"].update(url="https://example.com/x.parquet"), "relative path"),
     (lambda m, s: m["files"]["dim_crossing"].update(url="../../x.parquet"), "relative path"),
@@ -110,7 +130,7 @@ def test_contract_accepts_empty_and_older_exports(multiweek):
         r.pop("observed_at"), r.pop("source")
     for r in s["by_hour"]:
         r.pop("valid_days")
-    s.pop("chart")
+    s.pop("chart"), s.pop("usual")
     assert contract.problems(m, s) == []
 
 

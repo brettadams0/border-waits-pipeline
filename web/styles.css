@@ -214,14 +214,16 @@ section.pick {
   outline-offset: 2px;
 }
 
-.verdict {
+p.verdict {   /* p: outranks the smaller [role="status"] text below */
   margin: var(--ba-s16) 0 0;
   font: 600 var(--ba-fs-20)/1.3 var(--ba-sans);
   color: var(--ba-text);
   max-width: 68ch;
 }
 .verdict.none { color: var(--ba-muted); font-weight: 500; }
-#pick-extra:empty { display: none; }
+#pick[aria-busy="false"] #pick-extra:empty, #pick-now:empty { display: none; }
+#pick-extra { min-height: 1.55em; }   /* holds its line while loading */
+#pick-now { margin-top: var(--ba-s16); }
 
 /* The overhead gantry & 3 highway sign panels (radius 12, sign panels only) */
 .gantry {
@@ -323,6 +325,14 @@ section.pick {
   padding-top: var(--ba-s8);
   border-top: 1px solid var(--ba-hair);
 }
+.card .now {
+  margin: var(--ba-s4) 0 0;
+  font: 400 var(--ba-fs-14)/1.4 var(--ba-mono);
+  color: var(--ba-muted);
+  font-variant-numeric: tabular-nums;
+}
+.card .now b { color: var(--ba-text); }
+.card.win .now .tag { background: none; border-color: var(--ba-line); color: var(--ba-muted); font-weight: 500; }
 
 .noscript-sign {
   padding: var(--ba-s24);
@@ -1041,7 +1051,7 @@ textarea {
   .pick-controls { gap: var(--ba-s4) var(--ba-s8); }
   .seg legend { line-height: 44px; }
   .seg span { min-height: 44px; padding: 0 var(--ba-s12); }
-  .verdict { margin-top: var(--ba-s4); font-size: var(--ba-fs-16); line-height: 1.25; min-height: 2.5em; }
+  p.verdict { margin-top: var(--ba-s4); font-size: var(--ba-fs-16); line-height: 1.25; min-height: 2.5em; }
 
   /* 390 wireframe: sign, 112 tall x3, name left, minutes right */
   .gantry { margin-top: var(--ba-s8); }
@@ -1097,6 +1107,14 @@ textarea {
     grid-row: 3;
     margin: 0;
   }
+  #pick-extra { margin: 4px 0 0; }
+  .card:has(.now) .v { grid-row: 2; }
+  .card:has(.now) .v b { font-size: 3.5rem; }
+  .card.missing:has(.now) .v b { font-size: var(--ba-fs-20); }
+  .card:has(.now) :is(.now, .com) { grid-column: 1 / -1; margin: 0; }
+  .card .now { grid-row: 3; }
+  .card:has(.now) .com { grid-row: 4; }
+  .card .now .tag { padding-block: 0; }
 
   .clock-bar { margin-top: var(--ba-s12); padding: var(--ba-s12) var(--ba-s16); }
   .clock-readout { flex-basis: 100%; }

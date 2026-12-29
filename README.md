@@ -51,13 +51,20 @@ saved snapshot.
 
 ## Comparing crossings
 
-The page's first screen answers one question: heading to Canada or to the US, which crossing in a region
-has the lowest reported wait? Regions are a column of `dim_crossing` (`region`), and the export publishes
+The page's first screen answers one question: heading to Canada or to the US, how long is the wait at each
+crossing in a region? It leads with the usual wait at this hour, which holds when collection is late, and
+puts the latest estimates second with their age. Regions are a column of `dim_crossing` (`region`), and the export publishes
 each region's latest rows in `summary.compare`.
 
-- **What is compared**: the travellers-lane estimate each agency last published. It is an estimate, not a
+- **Usual wait**: the median travellers-lane estimate at this local hour, over all stored history, with
+  weekdays and weekends apart (`agg_wait_by_day_type_hour`, published in `summary.usual`). It needs
+  estimates on 3 local dates. When the 28-day hourly medians, which mix all days, cover more of the region's
+  crossings, the whole region uses those instead, so two kinds of median are never compared. With neither, the
+  latest estimates lead. Holidays count as the weekday they fall on. It describes past estimates; it isn't
+  a forecast.
+- **What is compared in the latest estimates**: the travellers-lane estimate each agency last published. It is an estimate, not a
   measured crossing time, and the page gives no route advice.
-- **When there is no pick**: on the saved snapshot, when the last collection is over 3 hours old, or when
+- **When there is no pick among them**: on the saved snapshot, when the last collection is over 3 hours old, or when
   more than one crossing in the region has no fresh estimate (closed, pending, missing, or updated over 3
   hours ago). Equal values are a tie, and every tied crossing is named.
 - **Niagara**: Peace, Rainbow and Queenston-Lewiston were added after their coverage was checked in the

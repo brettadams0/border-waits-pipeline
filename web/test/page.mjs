@@ -330,15 +330,17 @@ for (const w of [320, 390, 768, 1440]) {
   const fresh = (m, s) => {
     m.generated_at = new Date(T0 - 10 * MIN).toISOString();
     for (const r of rowsOf(s)) Object.assign(r, { delay_min: 15, is_open: true, status_raw: 'x', observed_at: stamp(T0 - 10 * MIN), source_updated_at: stamp(T0 - 30 * MIN) });
+    s.usual = []; s.by_hour = [];   // no usual wait is known, so the latest estimates lead
   };
   const setOf = (s, id, i, dir, v, lane) => rowsOf(s).filter((r) => r.crossing_id === regionIds(s, id)[i] && r.direction === dir && (!lane || r.lane === lane)).forEach((r) => Object.assign(r, v));
   const read = (p) => p.evaluate(() => ({
     verdict: document.getElementById('pick-verdict').textContent, extra: document.getElementById('pick-extra').textContent,
-    fresh: document.getElementById('pick-fresh').textContent, url: location.search,
+    fresh: document.getElementById('pick-fresh').textContent, url: location.search, now: document.getElementById('pick-now').textContent, size: getComputedStyle(document.getElementById('pick-verdict')).fontSize,
+    readout: document.getElementById('clock-readout').textContent,
     to: document.querySelector('#pick input[name=to]:checked')?.value, region: document.querySelector('#pick input[name=region]:checked')?.value,
     regions: [...document.querySelectorAll('#pick input[name=region]')].map((i) => i.value),
     cards: [...document.querySelectorAll('#pick-cards .card')].map((c) => ({ name: c.querySelector('h3').textContent, v: c.querySelector('.v b').textContent,
-      tags: [...c.querySelectorAll('.tag')].map((t) => t.textContent), when: c.querySelector('.when').textContent, win: c.classList.contains('win') })),
+      tags: [...c.querySelectorAll('.tag')].map((t) => t.textContent), when: c.querySelector('.when').textContent, now: c.querySelector('.now')?.textContent ?? '', win: c.classList.contains('win') })),
     bottom: Math.max(...[...document.querySelectorAll('#pick-cards .card, #pick-verdict')].map((e) => e.getBoundingClientRect().bottom)),
     sw: document.documentElement.scrollWidth }));
   const names = summary0.compare.regions[0].crossings.map((c) => c.display_name);
@@ -356,7 +358,7 @@ for (const w of [320, 390, 768, 1440]) {
   await p.focus('#pick input[name=to]:checked'); await p.keyboard.press('ArrowRight');
   r = await read(p);
   const ring = await p.evaluate(() => getComputedStyle(document.querySelector('#pick input[name=to]:checked + span')).outlineStyle);
-  out('pick: an arrow key switches to "To the US", the address keeps the choice, and the focus ring is visible', r.to === 'to_us' && /to=to_us/.test(r.url) && r.cards.every((c) => /U\.S\. CBP/.test(c.when)) && ring !== 'none', { r, ring });
+  out('pick: an arrow key switches to "To the US", the address keeps the choice, and the focus ring is visible', r.to === 'to_us' && /to=to_us/.test(r.url) && /^Latest U\.S\. CBP estimates\./.test(r.now) && ring !== 'none', { r, ring });
   await p.check('#pick input[value=niagara]');
   r = await read(p);
   out('pick: Niagara shows Peace, Queenston-Lewiston and Rainbow', r.cards.map((c) => c.name).join() === 'Peace Bridge,Queenston-Lewiston Bridge,Rainbow Bridge', r.cards);
@@ -423,8 +425,83 @@ for (const w of [320, 390, 768, 1440]) {
   p = await open(390, { routes: { [LIVE + '**']: (x) => x.abort() } });
   await p.settle(); r = await read(p);
   out('pick: on the saved snapshot there is no pick, every card says saved, and nothing claims to be current',
-    r.verdict === 'No pick: these are saved readings, not current ones.' && r.cards.length === 3 && r.cards.every((c) => c.tags.includes('saved') && !c.win) && /^Saved readings from .+ nothing here is current\.$/.test(r.fresh) && r.sw === 390, r);
+    /^Saved snapshot: around \d\d:00, /.test(r.verdict) && r.now === 'Saved CBSA estimates. No pick: these are saved readings, not current ones.'
+    && r.cards.length === 3 && r.cards.every((c) => c.tags.includes('saved') && /^Saved: /.test(c.now) && !/ ago/.test(c.now)) && /^Saved readings from .+ nothing here is current\.$/.test(r.fresh) && r.sw === 390, r);
   await shot(p, 'pick-390-saved');
+  await p.context().close();
+
+  // the usual wait leads: for a weekday or a weekend at this local hour, and it holds however old the readings are
+  const local = new Date(new Date(T0).toLocaleString('en-US', { timeZone: 'America/Toronto' })), H = local.getHours(), hh = `${String(H).padStart(2, '0')}:00`;
+  const type = [0, 6].includes(local.getDay()) ? 'weekend' : 'weekday', other = type === 'weekend' ? 'weekday' : 'weekend';
+  const day = (v) => Array(24).fill(v);
+  // [median, highest, days] per crossing at this hour on a day like today; the other kind of day says 60 everywhere
+  const usually = (s, id, dir, ...waits) => {
+    s.usual = regionIds(s, id).flatMap((c, i) => [type, other].map((t) => {
+      const [m, top, days] = t === type ? waits[i] : [60, 90, 9], row = { crossing_id: c, direction: dir, day_type: t, valid_days: day(days), median_delay_min: day(0), max_delay_min: day(top) };
+      row.median_delay_min[H] = m;
+      return row;
+    }));
+  };
+  const allStale = (m, s) => { fresh(m, s); m.generated_at = new Date(T0 - 300 * MIN).toISOString(); for (const x of rowsOf(s)) Object.assign(x, { observed_at: stamp(T0 - 300 * MIN), source_updated_at: stamp(T0 - 310 * MIN) }); };
+  const peak = (H + 5) % 24;
+  p = await open(390, { routes: live((m, s) => { allStale(m, s); usually(s, 'windsor_detroit', 'to_canada', [10, 25, 6], [2.5, 20, 5], [10, 35, 9]); s.usual.find((x) => x.day_type === type).median_delay_min[peak] = 40; }) });
+  await p.settle(); r = await read(p);
+  out('usual: with every reading stale, the first screen at 390 x 844 still says how long the wait usually is at this hour, and when it is longest',
+    r.verdict === `Around ${hh} on a ${type}, the usual wait is shortest at ${names[1]}: 2.5 min.` && r.extra === `Longest usual ${type} wait: 40 min, around ${String(peak).padStart(2, '0')}:00.`
+    && r.cards.map((c) => c.v).join() === '10 min,2.5 min,10 min' && r.cards.map((c) => c.win).join() === 'false,true,false'
+    && r.cards[2].when === `Usual, over 9 ${type === 'weekend' ? 'weekend days' : 'weekdays'}; highest 35 min` && r.bottom <= 844 && r.sw === 390, r);
+  out('usual: the latest estimates come second, each with its age and stale tag, and are not compared when old',
+    r.cards.every((c) => c.now === 'Latest: 15 min, 5 h 10 min ago stale') && /^Latest CBSA estimates\. No pick: the last collection was 5 h 0 min ago/.test(r.now), r);
+  await shot(p, 'usual-390-all-stale');
+  await p.context().close();
+
+  // a tie, then no wait anywhere; fresh estimates are still compared in their own line
+  p = await open(390, { routes: live((m, s) => { fresh(m, s); setOf(s, 'windsor_detroit', 1, 'to_canada', { delay_min: 5 }); usually(s, 'windsor_detroit', 'to_canada', [0, 10, 6], [0, 20, 5], [5, 35, 9]); }) });
+  await p.settle(); r = await read(p);
+  out('usual: a tie counts the crossings, marks both cards and fits the first screen; the lowest latest estimate is named in its own line',
+    r.verdict === `Around ${hh} on a ${type}, 2 of 3 crossings usually report no delay.` && r.cards.map((c) => c.win).join() === 'true,true,false' && r.bottom <= 844
+    && r.now === `Latest CBSA estimates. Lowest reported wait: ${names[1]}, 5 min.`, r);
+  await p.context().close();
+  p = await open(1440, { height: 900, routes: live((m, s) => { fresh(m, s); usually(s, 'windsor_detroit', 'to_canada', [0, 10, 6], [0, 20, 5], [0, 15, 9]); }) });
+  await p.settle(); r = await read(p);
+  out('usual: when no hour usually has a wait, the highest estimate is given instead, and no card is marked',
+    r.size === '20px' && r.verdict === `Around ${hh} on a ${type}, all 3 crossings usually report no delay.` && r.extra === `Highest ${type} estimate so far: 20 min, around 00:00.` && !r.cards.some((c) => c.win), r);
+  await shot(p, 'usual-1440');
+  await p.context().close();
+
+  // too few days: hourly medians over all days for the whole region, never a mix of the two; then nothing at all
+  const hourly = (s, days) => regionIds(s, 'windsor_detroit').map((c, i) => ({ crossing_id: c, direction: 'to_canada', lane: 'travellers', local_hour: H, n: 9, days, valid_days: days, median_delay_min: 10 * i, p90_delay_min: 40 }));
+  for (const [what, change] of [
+    ['one crossing has only 2 days like today', (m, s) => { fresh(m, s); usually(s, 'windsor_detroit', 'to_canada', [5, 10, 6], [5, 20, 2], [5, 15, 9]); s.by_hour = hourly(s, 7); }],
+    ['the export has no usual waits', (m, s) => { fresh(m, s); delete s.usual; s.by_hour = hourly(s, 7); }],
+  ]) {
+    p = await open(390, { routes: live(change) });
+    await p.settle(); r = await read(p);
+    out(`usual: when ${what}, every card uses the hourly median over all days and says so`,
+      r.verdict === `Around ${hh}, the usual wait is shortest at ${names[0]}: no delay.` && r.extra === '' && r.cards.map((c) => c.v).join() === '0 min,10 min,20 min'
+      && r.cards.every((c) => c.when === 'Usual, over 7 days') && p.errors.length === 0, { r, errors: p.errors });
+    await p.context().close();
+  }
+  p = await open(390, { routes: live((m, s) => { fresh(m, s); usually(s, 'windsor_detroit', 'to_canada', [5, 10, 2], [5, 20, 2], [5, 15, 0]); s.by_hour = hourly(s, 2); }) });
+  await p.settle(); r = await read(p);
+  out('usual: with under 3 days everywhere, no usual wait is claimed and the latest estimates lead',
+    r.verdict === 'All 3 crossings with a fresh estimate report 15 min.' && r.now === '' && r.readout === 'Now · latest estimates' && r.cards.every((c) => c.now === ''), r);
+  await p.context().close();
+
+  // Niagara has no hourly chart but does have a usual wait; a crossing without one says so and isn't ranked
+  p = await open(390, { query: '?region=niagara', routes: live((m, s) => { allStale(m, s); usually(s, 'niagara', 'to_canada', [13, 32, 8], [4, 18, 1], [11, 26, 8]); }) });
+  await p.settle(); r = await read(p);
+  const nl = await p.evaluate(() => [...document.querySelectorAll('#pick-cards h3')].map((h) => Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight))));
+  out('usual: Niagara leads with it too; a crossing with 1 day says "Too few days" and is not ranked',
+    r.verdict === `Around ${hh} on a ${type}, the usual wait is shortest at Rainbow Bridge: 11 min.` && r.cards[1].v === 'Too few days' && !r.cards[1].win
+    && /Too few days yet for Queenston-Lewiston Bridge\.$/.test(r.extra) && nl.every((n) => n === 1) && r.bottom <= 844 && r.sw === 390, { r, nl });
+  await shot(p, 'usual-390-niagara');
+  await p.context().close();
+
+  // a damaged field is refused like any other broken export
+  p = await open(390, { routes: live((m, s) => { s.usual[0].median_delay_min = [1, 2]; }) });
+  await p.settle(); r = await read(p);
+  out('usual: a malformed field falls back to the saved snapshot', /^Saved readings from/.test(r.fresh) && p.errors.length === 0, { r, errors: p.errors });
   await p.context().close();
 
   // a shared address opens on its choice
@@ -540,9 +617,9 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     lanesAllDisabled: [...document.querySelectorAll('#lanes .lane-cell')].every((b) => b.disabled),
     values: [...document.querySelectorAll('#pick-cards .card .v b')].map((b) => b.textContent),
   }));
-  out('clock: Niagara disables the clock and lane cells and explains hourly history is Windsor–Detroit only (never false "No readings")',
-    niagaraState.disabled && niagaraState.lanesAllDisabled && /isn't published for Niagara/i.test(niagaraState.readout)
-    && /not published for Niagara/i.test(niagaraState.lanesNote) && niagaraState.values.every((v) => v !== 'No readings'), niagaraState);
+  out('clock: Niagara disables the clock and lane cells and says they cover Windsor–Detroit only (never false "No readings")',
+    niagaraState.disabled && niagaraState.lanesAllDisabled && /covers Windsor–Detroit only/.test(niagaraState.readout)
+    && /Windsor–Detroit only, not Niagara/.test(niagaraState.lanesNote) && niagaraState.values.every((v) => v !== 'No readings'), niagaraState);
   await pNiagara.context().close();
 
   // Lane axis labels at 1440: all 5 on one line, 18:00 and 23:00 do not overlap
