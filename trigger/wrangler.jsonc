@@ -1,0 +1,11 @@
+{
+  // The backup trigger for .github/workflows/pipeline.yml. README.md here has the deploy and rotation steps.
+  "name": "border-waits-trigger",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "triggers": { "crons": ["*/5 * * * *"] },
+  // It has no address: nothing outside Cloudflare's scheduler can start it.
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true }
+}

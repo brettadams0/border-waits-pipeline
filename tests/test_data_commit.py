@@ -106,6 +106,27 @@ def test_a_conflicting_push_is_replayed_not_overwritten(data_branch, tmp_path):
     assert "snapshots/source=cbsa/date=2026-10-27/160000.parquet" in files and "snapshots/source=cbsa/date=2026-10-27/172620.parquet" in files
 
 
+def test_publish_keeps_a_newer_export(data_branch, tmp_path):
+    """An old run that is re-run late must not put its export over a newer one."""
+    origin, checkout = data_branch
+    manifest = "published/data/v1/manifest.json"
+    other = tmp_path / "other"
+    git(tmp_path, "clone", "-q", str(origin), str(other))
+    (other / manifest).write_text('{"run_id": "6-1", "generated_at": "2026-10-27T18:00:00Z"}')
+    git(other, "commit", "-q", "-am", "publish 6-1")
+    git(other, "push", "-q", "origin", "HEAD:data")
+    (checkout / manifest).write_text('{"run_id": "5-1", "generated_at": "2026-10-27T17:30:00Z"}')
+    old = commit_data(checkout, "5-1", "publish", "published")
+    assert old.returncode == 0 and "already has a newer export (2026-10-27T18:00:00Z" in old.stdout, old.stderr
+    assert '"6-1"' in git(origin, "show", f"data:{manifest}")
+    # a newer export from the same checkout still goes in
+    git(checkout, "fetch", "-q", "origin", "data")
+    git(checkout, "reset", "-q", "--hard", "FETCH_HEAD")
+    (checkout / manifest).write_text('{"run_id": "7-1", "generated_at": "2026-10-27T18:30:00Z"}')
+    assert commit_data(checkout, "7-1", "publish", "published").returncode == 0
+    assert '"7-1"' in git(origin, "show", f"data:{manifest}")
+
+
 def test_run_id_is_required(data_branch):
     origin, checkout = data_branch
     ingest(checkout, "5-1", "2026-10-27T17:26:20Z")

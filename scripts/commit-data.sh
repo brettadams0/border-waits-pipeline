@@ -7,11 +7,23 @@
 # Only the paths given are staged, never the whole tree, so a half-written export or a stray file can't ride
 # along with the snapshots. The two stages are separate commits on purpose: when dbt or the export fails after
 # ingest, the snapshots are already stored and published/ still holds the last good export.
+#
+# publish never replaces a newer export with an older one: when the branch already holds a manifest with a later
+# generated_at, it is kept and this one is dropped with a warning. The deploy job makes the same check.
 set -euo pipefail
 stage=${1:?usage: commit-data.sh <stage> <path>...}; shift
 cd "${DATASTORE:-datastore}"
 git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+generated_at() { python3 -c 'import json, sys; print(json.load(sys.stdin).get("generated_at") or "")' 2>/dev/null || true; }
+manifest=published/data/v1/manifest.json
+if [ "$stage" = publish ] && [ -f "$manifest" ]; then
+  git fetch -q origin data
+  ours=$(generated_at < "$manifest"); theirs=$(git show "FETCH_HEAD:$manifest" 2>/dev/null | generated_at)
+  if [[ "$theirs" > "$ours" ]]; then   # both are UTC in one format, so text order is time order
+    echo "::warning::publish: the data branch already has a newer export ($theirs, this one is $ours); keeping it"; exit 0
+  fi
+fi
 for path in "$@"; do
   if [ -e "$path" ] || git ls-files --error-unmatch -- "$path" >/dev/null 2>&1; then git add -A -- "$path"; fi
 done

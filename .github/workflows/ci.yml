@@ -40,6 +40,10 @@ jobs:
         with:
           node-version: 22.x
 
+      # The Cloudflare Worker that starts the pipeline when GitHub's schedule doesn't. No network, no token.
+      - name: Backup trigger tests
+        run: node --test trigger/worker.test.mjs
+
       - name: Install Playwright and Chromium
         run: |
           npm install -g playwright@1.56.1
