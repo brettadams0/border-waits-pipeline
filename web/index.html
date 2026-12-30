@@ -49,8 +49,8 @@
 
 <main id="main" class="wrap" tabindex="-1">
   <header class="hero">
-    <h1>Which crossing reports the shortest wait?</h1>
-    <p class="lede">Compare current border wait estimates.</p>
+    <h1>How long is the border wait?</h1>
+    <p class="lede">The usual wait at this hour, then the latest estimates.</p>
     <div class="status-strip">
       <p class="live-badge" id="live-badge">Loading the latest readings…</p>
       <p class="note state"><span id="data-note" role="status"></span><span id="collecting"></span>
@@ -69,14 +69,14 @@
         <label><input type="radio" name="region" value="windsor_detroit" checked><span>Windsor–Detroit</span></label></fieldset>
     </div>
 
-    <p id="pick-verdict" class="verdict" role="status">Loading the latest estimates…</p>
+    <p id="pick-verdict" class="verdict" role="status">Loading the waits…</p>
     <p id="pick-extra" class="note"></p>
 
     <div class="gantry" data-ba-stage>
       <ul id="pick-cards" class="cards" role="list">
-        <li class="card skeleton" aria-hidden="true"><h3>Ambassador Bridge</h3><p class="v"><b>…<span class="unit"> min</span></b></p><p class="when">&nbsp;</p><p class="com">&nbsp;</p></li>
-        <li class="card skeleton" aria-hidden="true"><h3>Detroit–Windsor Tunnel</h3><p class="v"><b>…<span class="unit"> min</span></b></p><p class="when">&nbsp;</p><p class="com">&nbsp;</p></li>
-        <li class="card skeleton" aria-hidden="true"><h3>Gordie Howe International Bridge</h3><p class="v"><b>…<span class="unit"> min</span></b></p><p class="when">&nbsp;</p><p class="com">&nbsp;</p></li>
+        <li class="card skeleton" aria-hidden="true"><h3>Ambassador Bridge</h3><p class="v"><b>…<span class="unit"> min</span></b></p><p class="when">&nbsp;</p><p class="now">&nbsp;</p><p class="com">&nbsp;</p></li>
+        <li class="card skeleton" aria-hidden="true"><h3>Detroit–Windsor Tunnel</h3><p class="v"><b>…<span class="unit"> min</span></b></p><p class="when">&nbsp;</p><p class="now">&nbsp;</p><p class="com">&nbsp;</p></li>
+        <li class="card skeleton" aria-hidden="true"><h3>Gordie Howe International Bridge</h3><p class="v"><b>…<span class="unit"> min</span></b></p><p class="when">&nbsp;</p><p class="now">&nbsp;</p><p class="com">&nbsp;</p></li>
       </ul>
       <noscript>
         <div class="noscript-sign">
@@ -85,11 +85,12 @@
         </div>
       </noscript>
     </div>
+    <p id="pick-now" class="note"></p>
 
     <div class="clock-bar" id="clock-bar">
       <div class="clock-head">
         <label for="clock-slider" class="clock-label">Turn the clock</label>
-        <span id="clock-readout" class="clock-readout" aria-live="polite">Now · latest estimates</span>
+        <span id="clock-readout" class="clock-readout" aria-live="polite">Now</span>
         <button type="button" id="clock-now" class="clock-reset" hidden>Back to now</button>
       </div>
       <input type="range" id="clock-slider" class="clock-slider" min="-1" max="23" step="1" value="-1" aria-valuetext="Now">
@@ -99,7 +100,7 @@
     </div>
 
     <p class="note" id="pick-fresh"></p>
-    <p class="note disclaimer">These are the travellers-lane estimates CBSA and U.S. CBP publish: not measured crossing times, and not route advice.</p>
+    <p class="note disclaimer">The usual wait is the median estimate for that hour, on weekdays or weekends where there are enough days; it is not a forecast. These are the travellers-lane estimates CBSA and U.S. CBP publish: not measured crossing times, and not route advice.</p>
   </section>
 
   <section class="block lanes-section" id="hours" aria-labelledby="hour-title" aria-busy="true">

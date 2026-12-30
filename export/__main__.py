@@ -56,6 +56,20 @@ WARNING_TEXT = {
     "unmatched_crossings": "crossing names with no row in the crosswalk",
 }
 FEATURED = "(select crossing_id from main.dim_crossing where featured)"
+
+
+def usual_waits(rows):
+    """agg_wait_by_day_type_hour for the travellers lane of every compared crossing, packed as one row per
+    crossing, direction and day type with 24 values per column: a row per hour would double the summary."""
+    out = {}
+    for r in rows(f"""select * from main.agg_wait_by_day_type_hour where lane = 'travellers'
+            and crossing_id in (select crossing_id from main.dim_crossing where region <> '') order by all"""):
+        key = {k: r[k] for k in ("crossing_id", "direction", "day_type")}
+        row = out.setdefault(tuple(key.values()), {**key, "valid_days": [0] * 24, "median_delay_min": [None] * 24, "max_delay_min": [None] * 24})
+        for k in ("valid_days", "median_delay_min", "max_delay_min"):
+            v = r[k]
+            row[k][r["local_hour"]] = int(v) if v is not None and v == int(v) else v   # 10, not 10.0
+    return list(out.values())
 # The page's comparison: crossings that serve the same trip, so their estimates can be compared. Featured
 # crossings are a region too; their latest rows are already in summary.latest, so only the others are added.
 REGIONS = {"windsor_detroit": "Windsor–Detroit", "niagara": "Niagara"}
@@ -231,6 +245,7 @@ def write_export(con, a, out, featured_only=False):
             source_updated_at::varchar as source_updated_at, observed_at::varchar as observed_at
             from main.latest_readings where crossing_id in {FEATURED} order by crossing_id, direction, lane"""),
         "by_hour": rows(f"select * from main.agg_wait_by_hour where crossing_id in {FEATURED} order by all"),
+        "usual": usual_waits(rows),
         "compare": {
             "regions": [{"id": k, "name": name, "crossings": rows(f"""select crossing_id, display_name from main.dim_crossing
                          where region = '{k}' order by crossing_id""")} for k, name in REGIONS.items()],

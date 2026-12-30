@@ -130,6 +130,21 @@ unit_tests:
       rows:
         - {crossing_id: ambassador_bridge, direction: to_us, lane: travellers, local_hour: 13, n: 3, days: 3, valid_days: 2, median_delay_min: 10}
 
+  # The local date and hour decide the group: Saturday 03:30 UTC is still Friday evening in Detroit.
+  - name: agg_wait_by_day_type_hour_uses_local_days
+    model: agg_wait_by_day_type_hour
+    given:
+      - input: ref('fct_wait_readings')
+        rows:
+          - {crossing_id: ambassador_bridge, direction: to_us, lane: travellers, iana_zone: America/Detroit, reading_at: "2026-10-31 03:30:00+00", delay_min: 10}
+          - {crossing_id: ambassador_bridge, direction: to_us, lane: travellers, iana_zone: America/Detroit, reading_at: "2026-10-30 03:10:00+00", delay_min: 20}
+          - {crossing_id: ambassador_bridge, direction: to_us, lane: travellers, iana_zone: America/Detroit, reading_at: "2026-10-29 03:10:00+00", delay_min: null}
+          - {crossing_id: ambassador_bridge, direction: to_us, lane: travellers, iana_zone: America/Detroit, reading_at: "2026-11-01 03:30:00+00", delay_min: 45}
+    expect:
+      rows:
+        - {crossing_id: ambassador_bridge, direction: to_us, lane: travellers, day_type: weekday, local_hour: 23, n: 2, valid_days: 2, median_delay_min: 15, max_delay_min: 20}
+        - {crossing_id: ambassador_bridge, direction: to_us, lane: travellers, day_type: weekend, local_hour: 23, n: 1, valid_days: 1, median_delay_min: 45, max_delay_min: 45}
+
   - name: fct_service_standard_january_is_second_year
     model: fct_service_standard_monthly
     given:

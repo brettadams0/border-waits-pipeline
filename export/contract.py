@@ -84,6 +84,16 @@ def problems(manifest, summary):
               and _number(r.get("median_delay_min"), True) and _number(r.get("p90_delay_min"), True))
         if not ok:
             out.append(f"summary.by_hour: bad row {r!r}")
+    usual = summary.get("usual")  # additive: without it the page falls back to by_hour
+    if usual is not None and not isinstance(usual, list):
+        out.append("summary.usual is not a list")
+    for r in usual if isinstance(usual, list) else []:
+        ok = (isinstance(r, dict) and isinstance(r.get("crossing_id"), str) and r.get("direction") in DIRECTIONS
+              and r.get("day_type") in ("weekday", "weekend")
+              and all(isinstance(r.get(k), list) and len(r[k]) == 24 and all(_number(v, k != "valid_days") for v in r[k])
+                      for k in ("valid_days", "median_delay_min", "max_delay_min")))
+        if not ok:
+            out.append(f"summary.usual: bad row {r!r}")
     return out
 
 

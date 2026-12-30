@@ -83,7 +83,11 @@ function checkSummary(s) {
     && opt(r.source_updated_at, time) && opt(r.observed_at, time)), 'latest readings');
   check(s.by_hour.every((r) => series(r) && Number.isInteger(r.local_hour) && r.local_hour >= 0 && r.local_hour < 24 && num(r.n) && num(r.days)
     && opt(r.valid_days, num) && opt(r.median_delay_min, num) && opt(r.p90_delay_min, num)), 'hourly rows');
-  // additive (export/contract.py): an export without it compares the featured crossings only
+  // additive (export/contract.py): an export without it leads with the hourly medians
+  const day = (v, f) => Array.isArray(v) && v.length === 24 && v.every(f);
+  check(s.usual == null || (Array.isArray(s.usual) && s.usual.every((r) => r && typeof r.crossing_id === 'string' && DIRS.some((d) => d[0] === r.direction)
+    && ['weekday', 'weekend'].includes(r.day_type) && day(r.valid_days, num) && day(r.median_delay_min, (v) => opt(v, num)) && day(r.max_delay_min, (v) => opt(v, num)))), 'usual waits');
+  // additive: an export without it compares the featured crossings only
   const c = s.compare;
   check(c == null || (Array.isArray(c.regions) && Array.isArray(c.latest) && c.regions.every((g) => g && typeof g.id === 'string' && typeof g.name === 'string'
     && Array.isArray(g.crossings) && g.crossings.every((x) => x && typeof x.crossing_id === 'string' && typeof x.display_name === 'string'))), 'comparison');
@@ -177,7 +181,7 @@ function renderLanes() {
   if ($('lanes-note')) {
     $('lanes-note').textContent = hasHistory
       ? 'Road lanes: one strip per crossing, 24 local hours. Non-zero cells print the median wait in minutes (rounded to whole minutes on narrow screens; select a cell for exact values); hatched cells have no readings.'
-      : `Road lanes show Windsor–Detroit hourly history (not published for ${g.name}). Switch Region to Windsor–Detroit to turn the clock.`;
+      : `Road lanes show Windsor–Detroit only, not ${g.name}. Switch Region to Windsor–Detroit to turn the clock.`;
   }
   const by = new Map(s.by_hour.filter((r) => r.direction === dir && r.lane === 'travellers').map((r) => [`${r.crossing_id}|${r.local_hour}`, r]));
   const stepOf = (v) => v === 0 ? 's0' : v <= 10 ? 's1' : v <= 30 ? 's2' : 's3';
@@ -351,6 +355,49 @@ function verdict(cards) {
   return { k: 'pick', text, extra: left.length ? `${left[0].name} isn't compared because ${why(left[0])}.` : '' };
 }
 
+const localNow = () => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: TZ, weekday: 'short', hour: 'numeric', hourCycle: 'h23' }).formatToParts(Date.now()).map((x) => [x.type, x.value]));
+  return { h: +p.hour, type: /^S/.test(p.weekday) ? 'weekend' : 'weekday' };
+};
+const wait = (min) => min ? `${fmtMin(min)} min` : 'no delay';
+
+// The usual wait at this local hour, one per crossing (null where too few days have readings): what the page
+// leads with, because it holds however old the newest reading is. Weekdays and weekends apart, over all stored
+// history; the hourly medians, which mix all days, are used for the whole region when they cover more crossings.
+function usualWaits(g) {
+  const { h, type } = localNow(), need = gates().min_days_point;
+  const rows = (D.summary.usual || []).filter((r) => r.direction === pick.dir && r.day_type === type);
+  const row = (c) => rows.find((r) => r.crossing_id === c.crossing_id);
+  const slot = (r, x) => r && r.valid_days[x] >= need && r.median_delay_min[x] != null ? { v: r.median_delay_min[x], days: r.valid_days[x], top: r.max_delay_min[x] } : null;
+  const split = g.crossings.map((c) => slot(row(c), h));
+  const mixed = g.crossings.map((c) => {
+    const r = D.summary.by_hour.find((x) => x.crossing_id === c.crossing_id && x.direction === pick.dir && x.lane === 'travellers' && x.local_hour === h);
+    return r && daysOf(r) >= need && r.median_delay_min != null ? { v: r.median_delay_min, days: daysOf(r) } : null;
+  });
+  const count = (a) => a.filter(Boolean).length;
+  if (count(mixed) > count(split)) return { h, waits: mixed };
+  // the worst hour of a day like this one: the longest usual wait or, when none has one, the highest estimate
+  const all = g.crossings.flatMap((c) => Array.from({ length: 24 }, (_, x) => ({ name: c.display_name, h: x, ...slot(row(c), x) }))).filter((x) => x.days);
+  const most = (k) => all.reduce((a, x) => (x[k] > (a?.[k] ?? 0) ? x : a), null);
+  return { h, type, waits: split, busiest: most('v'), highest: most('top') };
+}
+
+function usualVerdict(cards, { h, type, busiest, highest }) {
+  const known = cards.filter((c) => c.usual), left = cards.filter((c) => !c.usual);
+  const low = Math.min(...known.map((c) => c.usual.v)), win = known.filter((c) => c.usual.v === low);
+  const same = win.length === known.length, at = `${!D.live ? 'Saved snapshot: around' : 'Around'} ${pad2(h)}:00${type ? ` on a ${type}` : ''}`;
+  if (!same) win.forEach((c) => { c.win = true; });
+  return {
+    text: !same ? (win.length > 1 ? `${at}, ${win.length} of ${known.length} crossings usually report ${wait(low)}.`
+      : `${at}, the usual wait is shortest at ${win[0].name}: ${wait(low)}.`)
+      : known.length === 1 ? `${at}, ${known[0].name} usually reports ${wait(low)}.`
+      : `${at}, ${left.length ? list(known.map((c) => c.name)) : `all ${known.length} crossings`} usually report ${wait(low)}.`,
+    extra: [busiest ? `Longest usual ${type} wait: ${wait(busiest.v)}, around ${pad2(busiest.h)}:00.`
+      : highest ? `Highest ${type} estimate so far: ${wait(highest.top)}, around ${pad2(highest.h)}:00.` : '',
+    left.length ? `Too few days yet for ${list(left.map((c) => c.name))}.` : ''].filter(Boolean).join(' '),
+  };
+}
+
 const regionHasHistory = (g) => {
   const featured = new Set(D.summary.crossings.map((c) => c.crossing_id));
   return g.crossings.some((c) => featured.has(c.crossing_id) || D.summary.by_hour.some((r) => r.crossing_id === c.crossing_id));
@@ -374,7 +421,7 @@ function renderPick(fromUser) {
   if (slider) {
     slider.disabled = !hasHistory;
     slider.value = String(pick.hour);
-    slider.setAttribute('aria-valuetext', !hasHistory ? `Hourly history isn't published for ${g.name}` : pick.hour < 0 ? 'Now' : `${pad2(pick.hour)}:00`);
+    slider.setAttribute('aria-valuetext', !hasHistory ? 'The clock covers Windsor–Detroit only' : pick.hour < 0 ? 'Now' : `${pad2(pick.hour)}:00`);
   }
   if (nowBtn) nowBtn.hidden = !hasHistory || pick.hour < 0;
 
@@ -394,7 +441,7 @@ function renderPick(fromUser) {
     $('pick-verdict').textContent = any
       ? `${!D.live ? 'Saved snapshot: t' : 'T'}ypical waits at ${pad2(h)}:00 (${gt.window_days}-day median, travellers lane).`
       : `${!D.live ? 'Saved snapshot: n' : 'N'}o readings at ${pad2(h)}:00 for ${g.name}.`;
-    $('pick-extra').textContent = '';
+    $('pick-extra').textContent = $('pick-now').textContent = '';
     $('pick-cards').innerHTML = cards.map((c) => {
       if (!c.has) {
         const tags = [!D.live && 'saved'].filter(Boolean);
@@ -419,10 +466,9 @@ function renderPick(fromUser) {
     return;
   }
 
-  // Now: latest estimates with honest live / stale / failing / saved logic
-  if (readout) readout.textContent = !hasHistory
-    ? `Hourly history isn't published for ${g.name} (Windsor–Detroit only).`
-    : 'Now · latest estimates';
+  // Now: the usual wait at this hour, then the latest estimates with honest live / stale / failing / saved logic
+  const usual = usualWaits(g), lead = usual.waits.some(Boolean);
+  if (readout) readout.textContent = !hasHistory ? 'The clock covers Windsor–Detroit only.' : `Now · ${lead ? 'usual wait at this hour' : 'latest estimates'}`;
   const all = new Map([...s.latest, ...(s.compare?.latest || [])].map((r) => [`${r.crossing_id}|${r.direction}|${r.lane}`, r]));
   const cards = g.crossings.map((c) => {
     const r = all.get(`${c.crossing_id}|${pick.dir}|travellers`), com = all.get(`${c.crossing_id}|${pick.dir}|commercial`);
@@ -430,14 +476,25 @@ function renderPick(fromUser) {
     return { name: c.display_name, r, com, kind, label, delayed, u, stale: !!u && (Date.now() - u.t) / 6e4 > STALE };
   });
   const v = verdict(cards);
-  $('pick-verdict').className = `verdict ${v.k}`;
-  $('pick-verdict').textContent = v.text;
-  $('pick-extra').textContent = v.extra || '';
+  if (lead) cards.forEach((c, i) => { c.usual = usual.waits[i]; c.win = false; });
+  const u = lead && usualVerdict(cards, usual);
+  $('pick-verdict').className = `verdict ${lead ? 'pick' : v.k}`;
+  $('pick-verdict').textContent = lead ? u.text : v.text;
+  $('pick-extra').textContent = (lead ? u.extra : v.extra) || '';
+  $('pick-now').textContent = lead ? [`${D.live ? 'Latest' : 'Saved'} ${who} estimates.`, v.text, v.extra].filter(Boolean).join(' ') : '';
   $('pick-cards').innerHTML = cards.map((c) => {
     const when = !c.u ? 'not in the latest collection'
       : `${who} ${c.u.stamped ? 'updated' : 'checked'} <time datetime="${c.u.t.toISOString()}" title="${esc(clock(c.u.t))}">${D.live ? `${span((Date.now() - c.u.t) / 6e4)} ago` : clock(c.u.t)}</time>`;
     const tags = [c.win && 'lowest reported', c.stale && D.live && 'stale', !D.live && 'saved'].filter(Boolean);
     const [, comLabel] = words(c.com);
+    if (lead) {
+      const w = c.usual, marks = [c.win && 'usually shortest', !D.live && 'saved'].filter(Boolean);
+      return `<li class="card ${w ? `num${w.v > 0 ? ' delayed' : ''}` : 'missing'}${c.win ? ' win' : ''}"><h3>${esc(c.name)}</h3>` +
+        `<p class="v"><b>${w ? signMarkup('num', `${fmtMin(w.v)} min`) : 'Too few days'}</b>${marks.length ? `<span class="tags">${marks.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</p>` +
+        `<p class="when">${w ? `Usual, over ${w.days} ${{ weekday: 'weekdays', weekend: 'weekend days' }[usual.type] || 'days'}${w.top == null ? '' : `; highest ${fmtMin(w.top)} min`}` : 'Usual wait not known yet'}</p>` +
+        `<p class="now">${D.live ? 'Latest' : 'Saved'}: <b>${esc(c.label)}</b>, ${when.replace(`${who} updated `, '').replace(`${who} `, '')}${c.stale && D.live ? ' <span class="tag">stale</span>' : ''}</p>` +
+        `<p class="com">${D.live ? 'Latest' : 'Saved'} commercial: ${esc(comLabel)}</p></li>`;
+    }
     const isDelayed = c.delayed && !(c.stale && D.live);
     return `<li class="card ${c.kind}${isDelayed ? ' delayed' : ''}${c.win ? ' win' : ''}${c.stale && D.live ? ' old' : ''}"><h3>${esc(c.name)}</h3>` +
       `<p class="v"><b>${signMarkup(c.kind, c.label)}</b>${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</p>` +
@@ -446,7 +503,7 @@ function renderPick(fromUser) {
   // the three ages, kept apart: the agencies' updates, the last collection, the published export
   const ups = cards.filter((c) => c.u && c.u.stamped).map((c) => (Date.now() - c.u.t) / 6e4), k = D.manifest.cadence;
   $('pick-fresh').innerHTML = !D.live ? `Saved readings from ${esc(clock(toDate(seenAt())))}. Live data couldn't be used, so nothing here is current.`
-    : [ups.length ? `Agency updates: ${span(Math.min(...ups))}${ups.length > 1 && Math.round(Math.max(...ups)) !== Math.round(Math.min(...ups)) ? ` to ${span(Math.max(...ups))}` : ''} ago` : '',
+    : [ups.length ? `Agency updates: ${span(Math.min(...ups))}${ups.length > 1 && span(Math.max(...ups)) !== span(Math.min(...ups)) ? ` to ${span(Math.max(...ups))}` : ''} ago` : '',
       `Last collection: ${span(age(seenAt()))} ago`, `Export published: ${span(age(D.manifest.generated_at))} ago`].filter(Boolean).join(' · ') +
       (D.status?.result === 'failure' ? `. The last run failed${D.status.failed_step ? ` at ${esc(D.status.failed_step)}` : ''}, so this is the last good export.` : '.') +
       (k?.runs_7d ? `<br>Collected ${k.runs_7d} times in the last 7 days, typically ${span(k.median_gap_minutes_7d)} apart; the longest gap was ${span(k.max_gap_minutes_7d)}.` : '');
