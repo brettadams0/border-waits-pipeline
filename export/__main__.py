@@ -18,6 +18,7 @@ from pathlib import Path
 
 import duckdb
 
+from . import starts
 from .contract import SCHEMA_VERSION, validate
 
 TABLES = ["dim_crossing", "fct_wait_readings", "fct_wait_readings_recent", "latest_readings", "agg_wait_by_hour",
@@ -282,7 +283,7 @@ def write_export(con, a, out, featured_only=False):
         "duckdb_version": duckdb.__version__, "dbt_version": _dbt_version(),
         "files": files,
         "sources": sources,
-        "cadence": cadence(con),
+        "cadence": {**cadence(con), "starts": starts.read(a.actions_runs, a.generated_at)},
         "tests": {**counts, "warnings": warnings, "details": details},
         # Stored rows the tables leave out, by reason (dbt: reading_quality), and how many readings rest on
         # the two documented policies: timed by their fetch, and revised under an unchanged source time.
@@ -316,6 +317,7 @@ def main(argv=None):
     ap.add_argument("--run-url", default="")
     ap.add_argument("--git-sha", default="")
     ap.add_argument("--data-sha", default="")
+    ap.add_argument("--actions-runs", help="the workflow's run history (JSON), to count failed and missing starts")
     ap.add_argument("--run-seconds", type=float, default=None)
     ap.add_argument("--snapshot-bytes", type=int, default=None)
     ap.add_argument("--retain-hours", type=float, default=6, help="keep earlier generations' files this long")
@@ -342,6 +344,7 @@ def main(argv=None):
         sample = write_export(con, a, snap, featured_only=True)
         (snap / "manifest.json").write_text(json.dumps(sample, indent=1, default=str))
         (snap / "status.json").write_text(json.dumps(status, indent=1))
+    print(starts.line(manifest["cadence"]["starts"], manifest["cadence"]["runs_7d"]))
     files = manifest["files"]
     print(f"exported {len(files)} files to {out}; summary {files['summary']['bytes']} B; "
           f"{len(index)} generation(s) retained; rebuild check {manifest['rebuild_check']['expected']}")

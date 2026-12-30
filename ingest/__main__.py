@@ -1,5 +1,6 @@
 """python -m ingest --run-id RUN_ID [--fixtures] [--datastore DIR] [--raw-dir DIR] [--fetched-at ISO]"""
 import argparse
+import os
 import sys
 from datetime import datetime, timezone
 
@@ -17,7 +18,14 @@ def main(argv=None):
     ap.add_argument("--fetched-at", help="override the run time (tests)")
     a = ap.parse_args(argv)
     fetched_at = a.fetched_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    bodies = {s: fetch.get(s, a.raw_dir, a.fixtures) for s in fetch.SOURCES}
+    try:
+        bodies = {s: fetch.get(s, a.raw_dir, a.fixtures) for s in fetch.SOURCES}
+    except Exception as e:
+        # the workflow's failure job names the feed in status.json: "Ingest (cbsa)"
+        if os.environ.get("GITHUB_OUTPUT") and getattr(e, "source", None):
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+                f.write(f"failed_source={e.source}\n")
+        raise
     try:
         rows = {"cbsa": cbsa.parse(bodies["cbsa"], a.run_id, fetched_at),
                 "cbp": cbp.parse(bodies["cbp"], a.run_id, fetched_at)}

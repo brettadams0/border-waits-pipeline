@@ -4,6 +4,7 @@ on:
   # schedule: twice an hour, :17 and :47 (UTC). GitHub runs scheduled workflows best-effort and drops many
   # under load: the median gap between runs was about 3 h in the first weeks (the manifest's `cadence`
   # reports it). The second line raises the odds of a reading in a given hour; it does not guarantee one.
+  # trigger/ is a small Cloudflare Worker that dispatches this workflow when no run has started for a while.
   schedule:
     - cron: "17 * * * *"
     - cron: "47 * * * *"
@@ -33,6 +34,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write   # pushes the run to the data branch
+      actions: read     # reads this workflow's run history, to count failed and missing starts
+    outputs:
+      failed_source: ${{ steps.ingest.outputs.failed_source }}   # the feed that couldn't be fetched
+      generated_at: ${{ steps.export.outputs.generated_at }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -50,6 +55,7 @@ jobs:
       - run: pip install -r requirements.txt
 
       - name: Ingest
+        id: ingest
         run: |
           start=$(date +%s); echo "START=$start" >> "$GITHUB_ENV"
           if [ "${{ inputs.fail_ingest }}" = "true" ]; then echo "forced failure"; exit 1; fi
@@ -83,13 +89,25 @@ jobs:
         run: |
           dbt test --profiles-dir . --vars "{run_id: $RUN_ID, datastore: ../datastore}" --select tag:freshness --target-path target-freshness
 
-      - name: Export and docs
+      # The last 7 days of runs, asking for 8 so the window is whole. Without a complete list the export
+      # says "unknown" instead of counting (export/starts.py).
+      - name: Run history (never blocks)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python -m export --run-id "$RUN_ID" --run-url "$RUN_URL" --git-sha "$GITHUB_SHA" \
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/pipeline.yml/runs?per_page=100&created=%3E%3D$(date -u -d '8 days ago' +%F)" \
+            | jq -s '{total_count: (map(.total_count) | max), workflow_runs: [.[].workflow_runs[] | {id, event, conclusion, created_at}]}' > actions-runs.json
+
+      - name: Export and docs
+        id: export
+        run: |
+          python -m export --run-id "$RUN_ID" --run-url "$RUN_URL" --git-sha "$GITHUB_SHA" --actions-runs actions-runs.json \
             --data-sha "$(git -C datastore rev-parse HEAD)" --run-seconds "$(( $(date +%s) - START ))" \
             --snapshot-bytes "$SNAPSHOT_BYTES"
           (cd dbt && dbt docs generate --static --profiles-dir . --vars "{datastore: ../datastore}")
           mkdir -p public/docs && cp dbt/target/static_index.html public/docs/index.html
+          echo "generated_at=$(jq -r .generated_at public/data/v1/manifest.json)" >> "$GITHUB_OUTPUT"
 
       - name: Store the published export
         run: |
@@ -104,12 +122,30 @@ jobs:
     needs: run
     runs-on: ubuntu-latest
     permissions:
+      contents: read    # reads the published manifest on the data branch
       pages: write
       id-token: write
     environment:
       name: github-pages
     steps:
+      # Re-running only this job of an old run would put its old export back on the site.
+      - name: Is this still the newest export?
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OURS: ${{ needs.run.outputs.generated_at }}
+        run: |
+          theirs=$(gh api -H "Accept: application/vnd.github.raw+json" \
+            "repos/$GITHUB_REPOSITORY/contents/published/data/v1/manifest.json?ref=data" | jq -r '.generated_at // ""')
+          if [[ "$theirs" > "$OURS" ]]; then
+            echo "::warning::not deployed: the data branch has a newer export ($theirs, this one is $OURS)"
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        if: ${{ steps.newest.outputs.deploy == 'true' }}
 
   # Housekeeping after a good deploy. Nothing depends on it: if closing the issue fails, the data that was
   # just published is not reported as a failed run.
@@ -154,9 +190,11 @@ jobs:
       - name: Last good site with an honest status.json
         env:
           GH_TOKEN: ${{ github.token }}
+          FAILED_SOURCE: ${{ needs.run.outputs.failed_source }}
         run: |
           gh run view ${{ github.run_id }} --repo ${{ github.repository }} --json jobs > jobs.json
           step=$(jq -r '[.jobs[] | select(.name == "run" or .name == "deploy") | (.steps // [])[] | select(.conclusion == "failure") | .name][0] // "unknown"' jobs.json)
+          if [ "$step" = Ingest ] && [ -n "$FAILED_SOURCE" ]; then step="Ingest ($FAILED_SOURCE)"; fi
           if [ "${{ needs.deploy.result }}" = "failure" ]; then step=deploy; fi
           # were this run's readings stored before it failed?
           collected=$(jq -r '[.jobs[] | select(.name == "run") | (.steps // [])[] | select(.name == "Store the run'"'"'s snapshots" and .conclusion == "success")] | length > 0' jobs.json)
