@@ -47,15 +47,8 @@ async function call(path, init, { env, fetch }) {
   return { status: res.status, headers: res.headers, body };
 }
 
-/** One check. Throws on anything unexpected, which marks the cron event as failed in Cloudflare's list. */
-export async function check(env, { fetch = globalThis.fetch, now = Date.now(), log = console } = {}) {
-  if (!env.GITHUB_TOKEN) throw new Error('the GITHUB_TOKEN secret is not set');
-  const io = { env, fetch };
+async function readState(io, now) {
   const { body, headers } = await call('/runs?branch=main&per_page=5', { method: 'GET' }, io);
-
-  const days = daysLeft(headers.get('github-authentication-token-expiration'), now);
-  if (days !== null && days <= WARN_DAYS) log.warn(`the GitHub token expires in ${days} days: rotate it (trigger/README.md)`);
-
   if (!Array.isArray(body?.workflow_runs)) throw new Error('the run list has no workflow_runs');
   const ages = body.workflow_runs.map((r) => ({ id: r.id, active: r.status !== 'completed', min: (now - Date.parse(r.created_at)) / MIN }));
   if (ages.some((r) => !Number.isFinite(r.min))) throw new Error('a run in the list has no start time');
@@ -63,13 +56,29 @@ export async function check(env, { fetch = globalThis.fetch, now = Date.now(), l
   const active = ages.find((r) => r.active);
   if (active) {
     if (active.min > STUCK_MIN) throw new Error(`run ${active.id} has been active for ${Math.round(active.min)} min; not starting another`);
-    return { action: 'wait', reason: 'a run is active' };
+    return { headers, wait: { action: 'wait', reason: 'a run is active' } };
   }
   const newest = ages.length ? Math.min(...ages.map((r) => r.min)) : Infinity;
-  if (newest < DUE_MIN) return { action: 'wait', reason: 'a run started recently' };
+  if (newest < DUE_MIN) return { headers, wait: { action: 'wait', reason: 'a run started recently' } };
+  return { headers, wait: null, newest };
+}
+
+/** One check. Throws on anything unexpected, which marks the cron event as failed in Cloudflare's list. */
+export async function check(env, { fetch = globalThis.fetch, now = Date.now(), log = console } = {}) {
+  if (!env.GITHUB_TOKEN) throw new Error('the GITHUB_TOKEN secret is not set');
+  const io = { env, fetch };
+  const first = await readState(io, now);
+
+  const days = daysLeft(first.headers.get('github-authentication-token-expiration'), now);
+  if (days !== null && days <= WARN_DAYS) log.warn(`the GitHub token expires in ${days} days: rotate it (trigger/README.md)`);
+  if (first.wait) return first.wait;
+
+  // Read the run list again right before dispatching to narrow the race with another check or GitHub's schedule.
+  const confirm = await readState(io, now);
+  if (confirm.wait) return confirm.wait;
 
   const sent = await call('/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main' }) }, io);
   const run = sent.body?.workflow_run_id ?? null;
-  log.log(`dispatched: status ${sent.status}, run ${run ?? 'unknown'}; the last start was ${Number.isFinite(newest) ? `${Math.round(newest)} min ago` : 'never'}`);
+  log.log(`dispatched: status ${sent.status}, run ${run ?? 'unknown'}; the last start was ${Number.isFinite(confirm.newest) ? `${Math.round(confirm.newest)} min ago` : 'never'}`);
   return { action: 'dispatch', status: sent.status, run };
 }

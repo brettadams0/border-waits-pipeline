@@ -129,6 +129,42 @@ test('the cron handler uses the scheduled time and passes failures on', async (t
 
 test('the entry exports its handler only, or the runtime will not start it', () => assert.deepEqual(Object.keys(entry), ['default']));
 
+test('re-reads runs right before dispatching and skips if another run appeared', async () => {
+  // 1. A run becomes active between the first read and dispatch
+  let n = 0;
+  const activeRace = github([], {
+    list: () => json(200, { workflow_runs: ++n === 1 ? [run(60)] : [run(0, 'queued', null, 42), run(60)] }),
+  });
+  assert.deepEqual(await activeRace.check(), { action: 'wait', reason: 'a run is active' });
+  assert.equal(activeRace.calls.filter((c) => c.method === 'GET').length, 2);
+  assert.equal(activeRace.posts(), 0);
+
+  // 2. A recent completed run appears between the first read and dispatch
+  let m = 0;
+  const recentRace = github([], {
+    list: () => json(200, { workflow_runs: ++m === 1 ? [run(60)] : [run(2, 'completed', 'success', 43), run(60)] }),
+  });
+  assert.deepEqual(await recentRace.check(), { action: 'wait', reason: 'a run started recently' });
+  assert.equal(recentRace.calls.filter((c) => c.method === 'GET').length, 2);
+  assert.equal(recentRace.posts(), 0);
+
+  // 3. If the confirmation read fails, do not dispatch
+  let k = 0;
+  const failedConfirm = github([], {
+    list: () => (++k === 1 ? json(200, { workflow_runs: [run(60)] }) : json(500, { message: 'boom' })),
+  });
+  await assert.rejects(failedConfirm.check(), /answered 500 to GET/);
+  assert.equal(failedConfirm.posts(), 0);
+
+  // 4. Token expiry warning is logged only once even when two GETs run before dispatch
+  const warnOnce = github([], {
+    list: () => json(200, { workflow_runs: [run(60)] }, { 'github-authentication-token-expiration': '2027-01-03 12:00:00 UTC' }),
+  });
+  assert.equal((await warnOnce.check()).action, 'dispatch');
+  assert.equal(warnOnce.calls.filter((c) => c.method === 'GET').length, 2);
+  assert.equal(warnOnce.lines.filter((l) => l.startsWith('WARN ')).length, 1);
+});
+
 test('the Worker has no public address and checks every 5 minutes', () => {
   const text = readFileSync(new URL('./wrangler.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
   const c = JSON.parse(text);

@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 from export import starts
 
@@ -66,3 +67,38 @@ def test_no_history_is_unknown(tmp_path):
 def test_the_cron_minutes_are_the_workflows():
     crons = re.findall(r'^\s+- cron: "(\S+) \* \* \* \*"', (ROOT / ".github/workflows/pipeline.yml").read_text(), re.M)
     assert tuple(int(c) for c in crons) == starts.CRON_MINUTES
+
+
+@pytest.mark.parametrize("bad", [
+    history(run(1, "2026-12-20T09:21:00Z", event=None)),
+    history(run(1, "2026-12-20T09:21:00Z", event=123)),
+    history(run(1, "2026-12-20T09:21:00Z", event="")),
+    history(run(1, "2026-12-20T09:21:00Z", conclusion=123)),
+    history(run(1, "2026-12-20T09:21:00Z", conclusion=False)),
+    history(run(1, "2026-12-20T09:21:00Z", conclusion="")),
+    history(run(None, "2026-12-20T09:21:00Z")),
+    history(run(True, "2026-12-20T09:21:00Z")),
+    history(run("1", "2026-12-20T09:21:00Z")),
+    history(run(0, "2026-12-20T09:21:00Z")),
+    history(run(1, "2026-12-20T09:21:00Z"), total=True),
+    history(run(1, "2026-12-20T09:21:00Z"), {"id": 2, "created_at": "2026-12-13T12:00:00Z"}),
+    history(run(1, "2026-12-20T09:21:00Z"), run(2, "2026-12-13T12:00:00Z", event=123)),
+    history(run(1, "2026-12-20T09:21:00Z"), run(2, "2026-12-13T12:00:00Z", conclusion=99)),
+    history(run(1, "2026-12-20T09:21:00")),
+    {"total_count": 1, "workflow_runs": [run(1, "2026-12-20T09:21:00Z"), run(1, "2026-12-20T09:21:00Z")]},
+])
+def test_invalid_row_fields_or_types_yield_unknown(bad):
+    assert starts.count(bad, NOW) == starts.UNKNOWN
+
+
+def test_run_history_step_has_short_timeout_and_never_blocks():
+    wf = yaml.safe_load((ROOT / ".github/workflows/pipeline.yml").read_text(encoding="utf-8"))
+    steps = [s for s in wf["jobs"]["run"]["steps"] if "Run history" in str(s.get("name", ""))]
+    assert len(steps) == 1
+    step = steps[0]
+    assert step.get("continue-on-error") is True
+    assert isinstance(step.get("timeout-minutes"), int) and 1 <= step["timeout-minutes"] <= 2
+    script = str(step.get("run", ""))
+    assert "pipefail" in script
+    assert re.search(r"\btimeout\s+\d+", script)
+

@@ -93,11 +93,14 @@ jobs:
       # says "unknown" instead of counting (export/starts.py).
       - name: Run history (never blocks)
         continue-on-error: true
+        timeout-minutes: 1
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/pipeline.yml/runs?per_page=100&created=%3E%3D$(date -u -d '8 days ago' +%F)" \
-            | jq -s '{total_count: (map(.total_count) | max), workflow_runs: [.[].workflow_runs[] | {id, event, conclusion, created_at}]}' > actions-runs.json
+          set -euo pipefail
+          timeout 30 gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/pipeline.yml/runs?per_page=100&created=%3E%3D$(date -u -d '8 days ago' +%F)" \
+            | jq -s '{total_count: (map(.total_count) | max), workflow_runs: [.[].workflow_runs[] | {id, event, conclusion, created_at}]}' > actions-runs.tmp
+          mv actions-runs.tmp actions-runs.json
 
       - name: Export and docs
         id: export
@@ -127,30 +130,28 @@ jobs:
       id-token: write
     environment:
       name: github-pages
+    outputs:
+      deployed: ${{ steps.deploy_pages.outcome == 'success' && 'true' || 'false' }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
       # Re-running only this job of an old run would put its old export back on the site.
       - name: Is this still the newest export?
         id: newest
         env:
           GH_TOKEN: ${{ github.token }}
           OURS: ${{ needs.run.outputs.generated_at }}
-        run: |
-          theirs=$(gh api -H "Accept: application/vnd.github.raw+json" \
-            "repos/$GITHUB_REPOSITORY/contents/published/data/v1/manifest.json?ref=data" | jq -r '.generated_at // ""')
-          if [[ "$theirs" > "$OURS" ]]; then
-            echo "::warning::not deployed: the data branch has a newer export ($theirs, this one is $OURS)"
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          fi
+        run: scripts/check-deploy.sh "$OURS"
 
-      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+      - id: deploy_pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
         if: ${{ steps.newest.outputs.deploy == 'true' }}
 
   # Housekeeping after a good deploy. Nothing depends on it: if closing the issue fails, the data that was
   # just published is not reported as a failed run.
   recovered:
     needs: deploy
+    if: ${{ needs.deploy.outputs.deployed == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       issues: write

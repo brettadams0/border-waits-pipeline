@@ -29,6 +29,10 @@ GitHub's schedule stays on. The two don't pile up: a run GitHub starts resets th
 - **It can't read the run list:** it dispatches nothing and the check fails. The next check is 5 minutes later.
 - **The dispatch is refused or times out:** the check fails. It isn't repeated at once; the next check reads the run list
   first, so a dispatch that did go through isn't doubled.
+- **Two checks (or a check and GitHub's schedule) overlap:** before dispatching, the Worker reads the run list a second time
+  and backs off if a run appeared in the meantime. Because the Worker keeps no state of its own, a small race window remains
+  if two dispatches happen before either run shows up in the list. That would queue one extra pipeline run right behind the
+  first; `concurrency: pipeline` runs them in order, and the publish and deploy guards keep the newer export.
 - **A pipeline run fails:** that run still counts as a start, so a feed that is down is asked again after half an hour.
 - **A run has been active for over an hour:** the check fails and no other run is started.
 - **The token expires:** checks warn in the log from 14 days before, then fail with 401. GitHub's schedule carries on,
