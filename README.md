@@ -28,10 +28,14 @@ U.S. Customs and Border Protection". See `LICENSE-DATA.md`.
 `pipeline.yml` is scheduled at :17 and :47 every hour. GitHub drops many scheduled runs (on 2026-10-28 only 3
 of ~14 hourly runs fired), so the second line raises the odds of a reading in a given hour; it guarantees
 nothing. Runs are serialized (`concurrency: pipeline`), and snapshots are keyed by time, so two readings in
-an hour are fine. Each run:
+an hour are fine. `trigger/` holds a Cloudflare Worker that starts a run when none has started for about half an
+hour; it is built and tested but not deployed yet (`trigger/README.md` has the measurements, the choice and the
+steps). Each run:
 1. fetches both feeds (up to 3 attempts on a timeout, 429 or 5xx; `ingest/fetch.py`), parses them into
    one normalized row per crossing × direction × lane group, and runs the per-run checks
    (`ingest/checks.py`): the row contract, real dates, 25 crossings per source. A failure writes nothing.
+   When a feed can't be fetched, one line in the log names it, with the attempts and the time they took:
+   `fetch failed: source=cbsa attempts=3 elapsed=205.0s error=URLError(timed out)`.
 2. writes `snapshots/source=<cbsa|cbp>/date=YYYY-MM-DD/<HHMMSS>.parquet` and the gzipped raw CBSA CSV and
    **commits them to the orphan `data` branch straight away** (`scripts/commit-data.sh ingest`), before
    anything downstream can fail. The raw CBP XML is kept as a 14-day workflow artifact.
@@ -40,12 +44,17 @@ an hour are fine. Each run:
    never blocks.
 4. exports `public/data/v1/` (content-hashed Parquet, a summary, compiled SQL, `manifest.json`,
    `status.json`) and the dbt docs, commits the export to `data` as a second commit
-   (`commit-data.sh publish`), and deploys to this repo's Pages from a separate job.
+   (`commit-data.sh publish`), and deploys to this repo's Pages from a separate job. An export older than the
+   one already on `data` (an old run, re-run late) is neither stored nor deployed.
+
+`cadence` in the manifest counts the runs that stored readings. `cadence.starts` splits the rest, over 7 days, from the
+workflow's own run history (`export/starts.py`): `failed` runs started and didn't finish, and `missing` ones are
+scheduled times when GitHub started nothing. Without the complete history they are null, not zero.
 
 When dbt or the export fails, the run's snapshots are already stored and `published/` on the data branch
 still holds the last good export. The failure job (`python -m export.recover`) redeploys that export
-together with the dbt docs that are live, under a `status.json` naming the failing step and whether the
-readings were collected, and opens (or comments on) one "pipeline failing" issue. The next good run
+together with the dbt docs that are live, under a `status.json` naming the failing step (with the feed, as in
+`Ingest (cbsa)`) and whether the readings were collected, and opens (or comments on) one "pipeline failing" issue. The next good run
 closes it. If no run has ever succeeded, the site holds only that `status.json` and the page shows its
 saved snapshot.
 

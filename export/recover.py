@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 # Which part of the run each workflow step belongs to (a set-up step such as the checkout is "unknown").
+# A detail in brackets after the step, as in "Ingest (cbsa)", doesn't change its stage.
 STAGES = {"Ingest": "collect", "Store the run's snapshots": "collect",
           "dbt build": "build",
           "Export and docs": "publish", "Store the published export": "publish", "deploy": "publish"}
@@ -52,7 +53,7 @@ def recover(published, out, run_id, failed_step, run_url="", docs=None, now=None
     else:
         data.mkdir(parents=True, exist_ok=True)
         (data / "index.html").write_text(NO_DATA)
-    stage = STAGES.get(failed_step, "unknown")
+    stage = STAGES.get(failed_step.split(" (")[0], "unknown")
     status = {"run_id": run_id, "time": now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "result": "failure", "failed_step": failed_step, "failed_stage": stage,
               "collected": stage in ("build", "publish") if collected is None else bool(collected),

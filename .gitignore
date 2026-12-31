@@ -8,3 +8,5 @@ dbt/logs/
 public/
 datastore/
 scripts/vendor-duckdb/node_modules/
+.context/
+.wrangler/
